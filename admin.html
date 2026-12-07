@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Error Report Form - Admin</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="admin-wrap">
+    <header class="admin-header">
+        <img class="logo" src="assets/logo.png" alt="Company logo">
+        <div class="admin-title">
+            <p class="eyebrow">Staff Forms</p>
+            <h1>Error Report Form - Admin</h1>
+            <p class="version-line">Version 20261207a</p>
+        </div>
+    </header>
+
+    <div class="portal-nav">
+        <a href="https://jpt028.github.io/">Staff Forms Portal</a>
+        <button type="button" id="btn-logout">Log out</button>
+    </div>
+
+    <section class="panel login-panel" id="loginPanel">
+        <h2>Admin login</h2>
+        <p class="toolbar-note">Use the same admin password as the other Staff Forms applications.</p>
+        <input type="password" id="password" placeholder="Enter admin password" autocomplete="current-password">
+        <button type="button" class="btn primary" id="btn-login">Log in</button>
+        <p class="toolbar-note" id="loginStatus"></p>
+    </section>
+
+    <div id="adminArea" class="hidden">
+        <div class="stats">
+            <div class="stat"><strong id="statReports">0</strong><span>Reports</span></div>
+            <div class="stat"><strong id="statPhotos">0</strong><span>With photo</span></div>
+            <div class="stat"><strong id="statRoster">0</strong><span>Staff in roster</span></div>
+            <div class="stat"><strong id="statLists">0</strong><span>Dropdown options</span></div>
+        </div>
+
+        <div class="tabs">
+            <button type="button" class="tab active" data-tab="reports">Reports</button>
+            <button type="button" class="tab" data-tab="lists">Dropdown Lists</button>
+            <button type="button" class="tab" data-tab="roster">Staff Roster</button>
+        </div>
+
+        <section class="panel" id="tab-reports">
+            <h2>Error reports</h2>
+            <div class="toolbar">
+                <button type="button" class="btn secondary" id="btn-refresh">Refresh all</button>
+                <button type="button" class="btn secondary" id="btn-export">Export CSV</button>
+                <input type="search" id="rowSearch" class="search-field" placeholder="Search staff, location, receipt ref, UIN, error, remarks" autocomplete="off">
+                <span class="count-pill" id="rowCount">0 reports</span>
+            </div>
+            <p class="toolbar-note" id="reportsStatus"></p>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Receipt Date</th>
+                            <th>Staff No.</th>
+                            <th>Staff Name</th>
+                            <th>Shift</th>
+                            <th>Location</th>
+                            <th>Receipt Ref. #</th>
+                            <th>UIN #</th>
+                            <th>Error Description</th>
+                            <th>Remarks</th>
+                            <th>Photo</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportRows"></tbody>
+                </table>
+            </div>
+            <div class="load-more hidden" id="rowsMoreWrap">
+                <button type="button" class="btn secondary" id="btn-rows-more">Show more reports</button>
+            </div>
+        </section>
+
+        <section class="panel hidden" id="tab-lists">
+            <h2>Dropdown lists</h2>
+            <p class="toolbar-note">Add locations and error descriptions here. The staff form uses these lists. Add one value, or paste many values (one per line) and click the bulk button.</p>
+
+            <div class="lists-grid">
+                <div class="list-box">
+                    <h3>Locations <span class="count-pill" id="locationCount">0</span></h3>
+                    <div class="list-add">
+                        <input type="text" id="locationNew" placeholder="New location" autocomplete="off">
+                        <button type="button" class="btn primary" id="btn-add-location">Add</button>
+                    </div>
+                    <label class="bulk-label" for="locationBulk">Add many locations (one per line)</label>
+                    <textarea id="locationBulk" class="bulk-textarea" placeholder="Location A&#10;Location B&#10;Location C"></textarea>
+                    <button type="button" class="btn secondary" id="btn-add-locations-bulk">Add all locations</button>
+                    <div class="toolbar" style="margin-top:10px">
+                        <input type="search" id="locationSearch" class="search-field" placeholder="Search locations" autocomplete="off">
+                    </div>
+                    <div class="value-list" id="locationList"></div>
+                    <div class="load-more hidden" id="locationMoreWrap">
+                        <button type="button" class="btn secondary" id="btn-locations-more">Show more</button>
+                    </div>
+                </div>
+
+                <div class="list-box">
+                    <h3>Error Descriptions <span class="count-pill" id="descriptionCount">0</span></h3>
+                    <div class="list-add">
+                        <input type="text" id="descriptionNew" placeholder="New error description" autocomplete="off">
+                        <button type="button" class="btn primary" id="btn-add-description">Add</button>
+                    </div>
+                    <label class="bulk-label" for="descriptionBulk">Add many descriptions (one per line)</label>
+                    <textarea id="descriptionBulk" class="bulk-textarea" placeholder="Wrong UIN&#10;Wrong receipt date&#10;Missing signature"></textarea>
+                    <button type="button" class="btn secondary" id="btn-add-descriptions-bulk">Add all descriptions</button>
+                    <div class="toolbar" style="margin-top:10px">
+                        <input type="search" id="descriptionSearch" class="search-field" placeholder="Search descriptions" autocomplete="off">
+                    </div>
+                    <div class="value-list" id="descriptionList"></div>
+                    <div class="load-more hidden" id="descriptionMoreWrap">
+                        <button type="button" class="btn secondary" id="btn-descriptions-more">Show more</button>
+                    </div>
+                </div>
+            </div>
+            <p class="toolbar-note" id="listsStatus"></p>
+        </section>
+
+        <section class="panel hidden" id="tab-roster">
+            <h2>Staff roster</h2>
+            <p class="toolbar-note">Upload an Excel file (.xlsx, .xls) or CSV with Staff No., Name, and Shift. The form fills the staff name and shift automatically. Re-uploading keeps existing personal links for matching staff numbers.</p>
+            <div class="toolbar">
+                <input type="file" id="rosterFile" accept=".xlsx,.xls,.csv">
+                <button type="button" class="btn primary" id="btn-upload-roster">Upload roster</button>
+                <button type="button" class="btn secondary" id="btn-refresh-roster">Reload roster</button>
+            </div>
+            <p class="toolbar-note" id="rosterStatus"></p>
+            <div class="toolbar">
+                <input type="search" id="rosterSearch" class="search-field" placeholder="Search staff no., name, or shift" autocomplete="off">
+                <span class="count-pill" id="rosterCount">0 staff</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Staff No.</th>
+                            <th>Name</th>
+                            <th>Shift</th>
+                            <th>Personal link</th>
+                            <th>Copy</th>
+                            <th>Delete</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rosterRows"></tbody>
+                </table>
+            </div>
+            <div class="load-more hidden" id="rosterMoreWrap">
+                <button type="button" class="btn secondary" id="btn-roster-more">Show more staff</button>
+            </div>
+        </section>
+    </div>
+
+    <p class="footer">
+        Admin actions write to the Google Sheet. The staff form uses the same backend. Camera capture requires HTTPS, which GitHub Pages provides.
+    </p>
+</div>
+
+<div class="modal hidden" id="recordModal">
+    <div class="modal-card">
+        <div class="modal-head">
+            <h2>Error report</h2>
+            <button type="button" class="mini" id="btn-record-close">Close</button>
+        </div>
+        <div class="modal-body" id="recordBody"></div>
+    </div>
+</div>
+
+<div id="printSheet"></div>
+
+<script src="config.js?v=20261207a"></script>
+<script src="common.js?v=20261207a"></script>
+<script src="xlsx.full.min.js"></script>
+<script src="admin.js?v=20261207a"></script>
+</body>
+</html>

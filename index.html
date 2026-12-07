@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef4f7">
+<title>Error Report Form</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+    <header class="site-header">
+        <img class="logo" src="assets/logo.png" alt="Company logo">
+        <div>
+            <p class="eyebrow">Checker Form</p>
+            <h1>Error Report Form</h1>
+            <p class="sub">Record the receipt and the error that was identified.</p>
+        </div>
+    </header>
+
+    <div id="message" class="message" role="alert" aria-live="polite"></div>
+
+    <form id="reportForm" novalidate>
+        <section class="card">
+            <div class="card-head">
+                <h2>1. Report details</h2>
+                <span class="pill" id="staffBadge">Waiting for staff no.</span>
+            </div>
+
+            <div class="field-grid">
+                <div class="field">
+                    <label for="f-timestamp">Timestamp</label>
+                    <input type="text" id="f-timestamp" readonly>
+                    <p class="hint">Recorded automatically when the report is saved.</p>
+                </div>
+                <div class="field">
+                    <label for="f-receipt-date">Receipt Date <span class="req">*</span></label>
+                    <input type="date" id="f-receipt-date" required>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="f-staff-no">Staff Number <span class="req">*</span></label>
+                <input type="text" id="f-staff-no" placeholder="Type the staff number" autocomplete="off" inputmode="text" required>
+                <p class="hint" id="staffHint">The staff name and shift are filled in automatically from the roster.</p>
+            </div>
+
+            <div class="field-grid">
+                <div class="field">
+                    <label for="f-name">Staff Name <span class="req">*</span></label>
+                    <input type="text" id="f-name" placeholder="Auto-filled from staff number" autocomplete="off" required>
+                </div>
+                <div class="field">
+                    <label for="f-shift">Shift <span class="req">*</span></label>
+                    <input type="text" id="f-shift" placeholder="Auto-filled from staff number" autocomplete="off" required>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>2. Error details</h2>
+                <span class="pill subtle" id="listBadge">Loading lists...</span>
+            </div>
+
+            <div class="field">
+                <label for="f-location">Location <span class="req">*</span></label>
+                <div class="combo" id="location-combo">
+                    <div class="combo-row">
+                        <input type="text" id="f-location" class="combo-input" placeholder="Select a location" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="location-options" aria-autocomplete="list" required>
+                        <span class="combo-arrow" aria-hidden="true">&#9662;</span>
+                    </div>
+                    <input type="hidden" id="f-location-value">
+                    <div class="combo-list hidden" id="location-options" role="listbox"></div>
+                </div>
+                <p class="hint">Type to search. The admin maintains this list.</p>
+            </div>
+
+            <div class="field-grid">
+                <div class="field">
+                    <label for="f-receipt-ref">Receipt Ref. # <span class="req">*</span></label>
+                    <input type="text" id="f-receipt-ref" placeholder="Receipt reference number" autocomplete="off" required>
+                </div>
+                <div class="field">
+                    <label for="f-uin">UIN #</label>
+                    <input type="text" id="f-uin" placeholder="UIN number (if any)" autocomplete="off">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="f-error">Error Description <span class="req">*</span></label>
+                <div class="combo" id="error-combo">
+                    <div class="combo-row">
+                        <input type="text" id="f-error" class="combo-input" placeholder="Select the error description" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="error-options" aria-autocomplete="list" required>
+                        <span class="combo-arrow" aria-hidden="true">&#9662;</span>
+                    </div>
+                    <input type="hidden" id="f-error-value">
+                    <div class="combo-list hidden" id="error-options" role="listbox"></div>
+                </div>
+                <p class="hint">Type to search. The admin maintains this list.</p>
+            </div>
+
+            <div class="field">
+                <label for="f-remarks">Remarks</label>
+                <textarea id="f-remarks" class="grow" rows="3" placeholder="Add any details, context, or instructions."></textarea>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>3. Photo evidence</h2>
+                <span class="pill subtle">Optional</span>
+            </div>
+            <p class="section-note">Use the phone camera to capture the document or screen. The photo is compressed and saved with the report.</p>
+
+            <div class="photo-actions">
+                <label class="btn primary photo-btn" for="f-camera">Take photo</label>
+                <label class="btn secondary photo-btn" for="f-gallery">Choose photo</label>
+                <button type="button" class="btn ghost" id="btn-remove-photo" hidden>Remove</button>
+            </div>
+            <input type="file" id="f-camera" class="file-hidden" accept="image/*" capture="environment">
+            <input type="file" id="f-gallery" class="file-hidden" accept="image/*">
+            <p class="hint" id="photoStatus">No photo attached.</p>
+            <div class="photo-preview hidden" id="photo-preview">
+                <img id="photo-image" alt="Photo preview">
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="privacy-box">
+                <strong>Before you submit</strong>
+                <p>Check that the staff number, location, and error description are correct. Photos are stored in a private folder and shared only with the admin.</p>
+                <label class="check-line">
+                    <input type="checkbox" id="f-confirm">
+                    <span>I confirm that the details above are accurate and the photo contains no unnecessary personal information. <span class="req">*</span></span>
+                </label>
+            </div>
+
+            <div class="submit-area">
+                <button type="submit" class="btn primary submit-btn" id="btn-submit">Submit Error Report</button>
+                <p class="hint center" id="submitHint">Submitting saves the report for admin review.</p>
+            </div>
+        </section>
+    </form>
+
+    <p class="footer">
+        Staff do not need to log in. If you opened a personal link, your staff details are filled automatically.
+    </p>
+</div>
+
+<div class="overlay hidden" id="successOverlay">
+    <div class="dialog">
+        <div class="dialog-banner">SUBMITTED</div>
+        <h2>Error report saved</h2>
+        <p>The report was sent to the admin for review.</p>
+        <p class="dialog-note hidden" id="photoWarning">The report was saved, but the photo upload failed. Please send the photo to the admin.</p>
+        <button type="button" class="btn primary" id="btn-success-ok">OK</button>
+    </div>
+</div>
+
+<div class="overlay hidden" id="errorOverlay">
+    <div class="dialog">
+        <div class="dialog-banner danger">NOT SUBMITTED</div>
+        <h2 id="errorTitle">Please check the form</h2>
+        <p id="errorMessage"></p>
+        <button type="button" class="btn primary" id="btn-error-ok">OK</button>
+    </div>
+</div>
+
+<script src="config.js?v=20261207a"></script>
+<script src="common.js?v=20261207a"></script>
+<script src="app.js?v=20261207a"></script>
+</body>
+</html>

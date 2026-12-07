@@ -1,0 +1,197 @@
+# Error Report Form - GitHub Pages + Google Sheets
+
+A mobile-friendly checker form for recording receipt and error details, with a
+phone camera capture, an optional photo preview, and an admin page connected to
+the Staff Forms Admin Portal.
+
+The admin maintains the Location and Error Description dropdown lists, uploads
+the staff roster, reviews reports, prints a clean report, exports CSV, and
+deletes records. The lists and tables are designed for roughly 2,000 entries.
+
+## Fields
+
+| Field | Behaviour |
+| --- | --- |
+| Timestamp | Recorded automatically when the report is saved. |
+| Receipt Date | Date picker. Defaults to today. |
+| Staff Number | Typed by the checker, or locked from a personal link. |
+| Staff Name | Auto-filled from the roster. |
+| Shift | Auto-filled from the roster. |
+| Location | Searchable dropdown maintained by the admin. |
+| Receipt Ref. # | Typed reference number. |
+| UIN # | Optional typed number. |
+| Error Description | Searchable dropdown maintained by the admin. |
+| Remarks | Flexible text box that grows while typing. |
+| Photo | Phone camera or gallery image, compressed and previewed in the form. |
+
+If a staff number is not in the roster, the name and shift can still be typed
+manually. The report is saved with whatever name and shift were submitted.
+
+## Files
+
+- `index.html` - the checker form.
+- `admin.html` - password-protected admin page.
+- `config.js` - Google Apps Script Web App URL and app version.
+- `common.js` - shared helpers (JSONP, photo compression, date formatting).
+- `app.js` - staff form logic.
+- `admin.js` - admin page logic.
+- `styles.css` - shared form and admin styling.
+- `apps-script/Code.gs` - backend: submissions, roster, dropdown lists, photos.
+- `apps-script/appsscript.json` - Apps Script manifest.
+- `xlsx.full.min.js` - Excel/CSV reader used by the admin roster upload.
+- `assets/logo.png`, `assets/favicon.png` - company branding.
+- `sample-roster.csv` - example roster file with the expected columns.
+
+## Setup (one time)
+
+### 1. Google Sheet + Apps Script
+
+1. Create a **new** Google Sheet for this app. Do not reuse the Return to Work
+   or Explanation Letter spreadsheet because the sheet names and columns are
+   different.
+2. In the Sheet, open **Extensions > Apps Script**.
+3. Replace the default code with `apps-script/Code.gs`.
+4. Set the admin password as a Script Property:
+   - **Project Settings > Script properties > Add script property**
+   - Name: `ADMIN_PASSWORD`
+   - Value: the same password used by the other Staff Forms applications.
+   - The script refuses admin requests while the code still contains the
+     `CHANGE_THIS_PASSWORD` placeholder.
+5. Click **Deploy > New deployment**.
+   - Type: **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+6. Authorize the script. It needs the Sheet and Google Drive so it can save
+   photos.
+7. Copy the Web App URL. It ends in `/exec`.
+
+After changing `Code.gs`, use **Deploy > Manage deployments**, edit the existing
+deployment, choose **New version**, and deploy again.
+
+The first report, roster upload, or list entry creates these sheets:
+
+- `Submissions` - every error report.
+- `Roster` - Staff No., Name, Shift, Link ID, Uploaded At.
+- `Lists` - Location and Error Description values.
+
+Photos are saved in the Drive folder `Error Report Images`. The folder is
+created automatically. Each photo is shared as "anyone with the link can view"
+so the admin can open it from the report table and the printed report.
+
+### 2. Configure the site
+
+1. Open `config.js`.
+2. Replace `PASTE_APPS_SCRIPT_EXEC_URL_HERE` with your `/exec` URL.
+3. Keep `version` or change it when you publish an update.
+
+### 3. GitHub Pages
+
+1. Create a repository such as `jpt028/error-report-form`.
+2. Push this folder to the `main` branch at the repository root.
+3. Go to **Settings > Pages**.
+4. Source: **Deploy from a branch**, branch `main`, folder `/root`.
+5. Save and wait for the site to build.
+
+Live links after deployment:
+
+- Staff form: `https://jpt028.github.io/error-report-form/`
+- Admin page: `https://jpt028.github.io/error-report-form/admin.html`
+- Latest staff form: `https://jpt028.github.io/error-report-form/?v=20261207a`
+- Latest admin page: `https://jpt028.github.io/error-report-form/admin.html?v=20261207a`
+
+Use the cache-busted links after an update.
+
+### 4. Staff Forms Admin Portal
+
+The portal already has an **Error Report Form** card. It opens:
+
+`https://jpt028.github.io/error-report-form/admin.html`
+
+Enter the admin password once on the portal and the new admin page reads it from
+`sessionStorage` under `staffFormsAdminPassword`. Use the same `ADMIN_PASSWORD`
+in this Apps Script project and the other two projects so one login works
+everywhere.
+
+## Admin workflow
+
+### Reports tab
+
+- **Refresh all** reloads reports, roster, and dropdown lists.
+- **Export CSV** exports the current search results, including photo links.
+- **Search** checks staff number, staff name, shift, location, receipt reference,
+  UIN, error description, remarks, and dates.
+- **View** opens the full report with the photo.
+- **Print** opens the browser print dialog with a clean A4 report.
+- **Delete** removes the submission row from the Sheet. The photo stays in the
+  Drive folder, so delete unneeded photos there as well.
+- Tables show 100 rows at a time with a **Show more** button. This keeps the page
+  fast with thousands of reports.
+
+### Dropdown Lists tab
+
+Use this tab to maintain the two lists used by the staff form:
+
+- **Locations**
+- **Error Descriptions**
+
+For each list you can:
+
+- Add one value with the input and **Add**.
+- Paste many values, one per line, and click **Add all ...**.
+- Search the list.
+- Delete a value.
+
+The staff form loads these lists and filters them as the checker types. A list
+can contain roughly 2,000 values; the dropdown shows the first 80 matches and
+asks the checker to keep typing if there are more.
+
+### Staff Roster tab
+
+1. Choose an Excel file (`.xlsx`, `.xls`) or CSV with columns:
+   - `Staff No.`
+   - `Staff Name` (or `Name`)
+   - `Shift`
+2. Click **Upload roster**.
+3. Existing personal Link IDs are kept for matching staff numbers.
+
+The roster table shows the count, a search box, and a personal link for each
+staff member. **Copy** copies that link. Personal links are optional: staff can
+also open the normal form and type their staff number.
+
+## Staff workflow
+
+1. Open the form link, or the personal link sent by the admin.
+2. Check the receipt date and timestamp.
+3. Type the staff number. The name and shift load automatically from the roster.
+4. Select a **Location** and an **Error Description** by typing to search.
+5. Enter the **Receipt Ref. #** and optional **UIN #**.
+6. Add **Remarks** if needed.
+7. Use **Take photo** to open the phone camera. **Choose photo** opens the gallery
+   instead. The captured image is compressed, saved with the report, and shown
+   as a preview immediately.
+8. Tick the confirmation checkbox and tap **Submit Error Report**.
+9. A large **SUBMITTED** dialog confirms the report. Duplicate taps are blocked.
+
+## Photos and data
+
+- Photos are compressed in the browser to a maximum side of 1600 px and JPEG
+  quality 0.82 before upload.
+- If the photo upload fails on the server, the report is still saved and the
+  staff member is told to send the photo to the admin.
+- The Sheet stores the Drive URL and file name, not the image bytes.
+- The form requires HTTPS for camera capture. GitHub Pages provides HTTPS.
+- Staff should not receive the admin link. Only the admin page is password
+  protected; the staff form is meant to be shared.
+
+## Notes
+
+- Apps Script Web Apps do not return a normal response to a `no-cors` POST, so
+  after submitting, the page asks the backend to confirm that the new report ID
+  exists before showing **SUBMITTED**.
+- If the admin page says the backend is unreachable, check `config.js` and make
+  sure the Apps Script deployment is set to **Anyone**.
+- If photos do not appear, check that the Apps Script is authorized for Google
+  Drive and that the file is under 16 MB after base64 encoding.
+- If the admin page reports that the password is not configured, set the
+  `ADMIN_PASSWORD` script property and deploy a new version.
+- Use a cache-busting query such as `?v=20261207a` after publishing an update.
