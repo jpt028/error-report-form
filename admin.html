@@ -17,7 +17,7 @@
         <div class="admin-title">
             <p class="eyebrow">Staff Forms</p>
             <h1>Error Report Form - Admin</h1>
-            <p class="version-line">Version 20261207a</p>
+            <p class="version-line">Version 20261207b</p>
         </div>
     </header>
 
@@ -50,12 +50,34 @@
 
         <section class="panel" id="tab-reports">
             <h2>Error reports</h2>
+            <div class="filter-bar">
+                <label class="filter-field" for="filterShift">
+                    <span>Shift</span>
+                    <select id="filterShift"><option value="">All shifts</option></select>
+                </label>
+                <label class="filter-field" for="filterStaff">
+                    <span>Staff Name</span>
+                    <select id="filterStaff"><option value="">All staff</option></select>
+                </label>
+                <label class="filter-field" for="filterDate">
+                    <span>Receipt Date</span>
+                    <input type="date" id="filterDate">
+                </label>
+                <button type="button" class="btn ghost" id="btn-clear-filters">Clear filters</button>
+            </div>
             <div class="toolbar">
                 <button type="button" class="btn secondary" id="btn-refresh">Refresh all</button>
                 <button type="button" class="btn secondary" id="btn-export">Export CSV</button>
                 <input type="search" id="rowSearch" class="search-field" placeholder="Search staff, location, receipt ref, UIN, error, remarks" autocomplete="off">
                 <span class="count-pill" id="rowCount">0 reports</span>
             </div>
+            <div class="toolbar table-tools">
+                <span class="tools-label">Report table:</span>
+                <button type="button" class="btn primary" id="btn-print-table">Print table</button>
+                <button type="button" class="btn secondary" id="btn-excel">Download Excel</button>
+                <button type="button" class="btn secondary" id="btn-pdf">Download PDF</button>
+            </div>
+            <p class="toolbar-note" id="tableStatus"></p>
             <p class="toolbar-note" id="reportsStatus"></p>
             <div class="table-wrap">
                 <table>
@@ -178,9 +200,9 @@
 
 <div id="printSheet"></div>
 
-<script src="config.js?v=20261207a"></script>
-<script src="common.js?v=20261207a"></script>
+<script src="config.js?v=20261207b"></script>
+<script src="common.js?v=20261207b"></script>
 <script src="xlsx.full.min.js"></script>
-<script src="admin.js?v=20261207a"></script>
+<script src="admin.js?v=20261207b"></script>
 </body>
 </html>

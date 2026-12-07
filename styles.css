@@ -576,6 +576,53 @@ textarea.invalid {
     overflow-wrap: anywhere;
 }
 
+.filter-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 12px;
+    background: #fbfdfe;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.filter-field { display: block; min-width: 0; }
+.filter-field span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.filter-field select,
+.filter-field input {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid #c7d3db;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+}
+.filter-field select:focus,
+.filter-field input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(21, 91, 138, 0.14);
+    outline: none;
+}
+.filter-bar .btn { min-height: 42px; }
+.table-tools { align-items: center; }
+.tools-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
 .table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -821,6 +868,8 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
     .admin-wrap { padding: 16px 12px 38px; }
     .lists-grid { grid-template-columns: 1fr; }
     .record-grid { grid-template-columns: 1fr; }
+    .filter-bar { grid-template-columns: 1fr 1fr; }
+    .filter-bar .btn { grid-column: 1 / -1; }
     .log-toolbar .btn { flex: 1 1 auto; }
 }
 
@@ -860,6 +909,26 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
         white-space: normal;
     }
     #printSheet th { width: 34mm; background: #f0f0f0; }
+    #printSheet .print-meta {
+        margin: -2mm 0 4mm;
+        color: #333;
+        font-size: 10px;
+        text-align: center;
+    }
+    #printSheet table.print-table { font-size: 8.5px; }
+    #printSheet table.print-table th,
+    #printSheet table.print-table td {
+        width: auto;
+        padding: 1.2mm 1.4mm;
+    }
+    #printSheet table.print-table th { background: #eee; }
+    #printSheet table.print-table thead { display: table-header-group; }
+    #printSheet table.print-table tr { page-break-inside: avoid; }
+    #printSheet .print-count {
+        margin-top: 3mm;
+        color: #444;
+        font-size: 10px;
+    }
     #printSheet .print-image {
         margin-top: 5mm;
         text-align: center;

@@ -96,8 +96,8 @@ Live links after deployment:
 
 - Staff form: `https://jpt028.github.io/error-report-form/`
 - Admin page: `https://jpt028.github.io/error-report-form/admin.html`
-- Latest staff form: `https://jpt028.github.io/error-report-form/?v=20261207a`
-- Latest admin page: `https://jpt028.github.io/error-report-form/admin.html?v=20261207a`
+- Latest staff form: `https://jpt028.github.io/error-report-form/?v=20261207b`
+- Latest admin page: `https://jpt028.github.io/error-report-form/admin.html?v=20261207b`
 
 Use the cache-busted links after an update.
 
@@ -116,12 +116,20 @@ everywhere.
 
 ### Reports tab
 
+- **Filters**: **Shift** first, then **Staff Name** (the name list narrows to the
+  selected shift), then **Receipt Date**. **Clear filters** resets all three.
 - **Refresh all** reloads reports, roster, and dropdown lists.
-- **Export CSV** exports the current search results, including photo links.
+- **Export CSV** exports the current filtered results, including photo links.
 - **Search** checks staff number, staff name, shift, location, receipt reference,
-  UIN, error description, remarks, and dates.
+  UIN, error description, remarks, and dates. It combines with the filters.
+- **Report table** buttons export everything currently filtered:
+  - **Print table** prints a landscape A4 table of the filtered reports.
+  - **Download Excel** saves a real `.xlsx` file with all columns, including the
+    photo URL.
+  - **Download PDF** opens the print dialog — choose **Save as PDF** as the
+    destination. This keeps text selectable and handles any staff name script.
 - **View** opens the full report with the photo.
-- **Print** opens the browser print dialog with a clean A4 report.
+- **Print** opens the browser print dialog with a clean portrait A4 report.
 - **Delete** removes the submission row from the Sheet. The photo stays in the
   Drive folder, so delete unneeded photos there as well.
 - Tables show 100 rows at a time with a **Show more** button. This keeps the page
@@ -194,4 +202,4 @@ also open the normal form and type their staff number.
   Drive and that the file is under 16 MB after base64 encoding.
 - If the admin page reports that the password is not configured, set the
   `ADMIN_PASSWORD` script property and deploy a new version.
-- Use a cache-busting query such as `?v=20261207a` after publishing an update.
+- Use a cache-busting query such as `?v=20261207b` after publishing an update.

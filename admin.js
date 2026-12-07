@@ -1,7 +1,7 @@
 (function () {
     var byId = ER.byId;
     var PASSWORD_KEY = 'staffFormsAdminPassword';
-    var VERSION = '20261207a';
+    var VERSION = '20261207b';
     var adminPassword = '';
     var reports = [];
     var roster = [];
@@ -28,6 +28,10 @@
 
     function setListsStatus(text) {
         byId('listsStatus').textContent = text || '';
+    }
+
+    function setTableStatus(text) {
+        byId('tableStatus').textContent = text || '';
     }
 
     function readSharedPassword() {
@@ -133,6 +137,7 @@
             if (data && data.ok) {
                 reports = sortNewest(data.rows || []);
                 reportLimit = 100;
+                populateFilters();
                 renderReports();
                 finish(true, true);
             } else {
@@ -177,6 +182,7 @@
         ER.jsonpGet({ action: 'list', password: adminPassword }, function (data) {
             if (data && data.ok) {
                 reports = sortNewest(data.rows || []);
+                populateFilters();
                 renderReports();
                 updateStats();
                 if (!quiet) setReportsStatus('Reports refreshed. Newest reports are shown first.');
@@ -257,11 +263,87 @@
         return false;
     }
 
-    function renderReports() {
+    function field(row, index) {
+        return String(row[index] == null ? '' : row[index]).trim();
+    }
+
+    function normalizeDate(value) {
+        var match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || '').trim());
+        return match ? match[1] + '-' + match[2] + '-' + match[3] : '';
+    }
+
+    function collectOptions(index, allowed) {
+        var seen = {};
+        var values = [];
+        reports.forEach(function (row) {
+            if (allowed && !allowed(row)) return;
+            var value = field(row, index);
+            if (!value) return;
+            var key = lower(value);
+            if (seen[key]) return;
+            seen[key] = true;
+            values.push(value);
+        });
+        values.sort(function (a, b) {
+            return a.localeCompare(b, undefined, { sensitivity: 'base' });
+        });
+        return values;
+    }
+
+    function fillSelect(id, values, allLabel) {
+        var select = byId(id);
+        var current = select.value;
+        var html = '<option value="">' + allLabel + '</option>';
+        values.forEach(function (value) {
+            html += '<option value="' + ER.escapeHtml(value) + '">' + ER.escapeHtml(value) + '</option>';
+        });
+        select.innerHTML = html;
+        if (current && values.indexOf(current) > -1) select.value = current;
+    }
+
+    function rebuildStaffFilter() {
+        var shift = byId('filterShift').value;
+        var names = collectOptions(3, function (row) {
+            return !shift || field(row, 4) === shift;
+        });
+        fillSelect('filterStaff', names, 'All staff');
+    }
+
+    function populateFilters() {
+        var shift = byId('filterShift').value;
+        fillSelect('filterShift', collectOptions(4), 'All shifts');
+        if (shift) byId('filterShift').value = shift;
+        rebuildStaffFilter();
+    }
+
+    function filteredReports() {
         var query = lower(byId('rowSearch').value).trim();
-        var filtered = reports.filter(function (row) {
+        var shift = byId('filterShift').value;
+        var staff = byId('filterStaff').value;
+        var date = byId('filterDate').value;
+        return reports.filter(function (row) {
+            if (shift && field(row, 4) !== shift) return false;
+            if (staff && field(row, 3) !== staff) return false;
+            if (date && normalizeDate(row[1]) !== date) return false;
             return reportMatches(row, query);
         });
+    }
+
+    function filterSummary() {
+        var parts = [];
+        var shift = byId('filterShift').value;
+        var staff = byId('filterStaff').value;
+        var date = byId('filterDate').value;
+        var query = byId('rowSearch').value.trim();
+        if (shift) parts.push('Shift: ' + shift);
+        if (staff) parts.push('Staff: ' + staff);
+        if (date) parts.push('Receipt date: ' + ER.formatDate(date));
+        if (query) parts.push('Search: ' + query);
+        return parts.length ? parts.join('  |  ') : 'All reports';
+    }
+
+    function renderReports() {
+        var filtered = filteredReports();
         var visible = filtered.slice(0, reportLimit);
         var html = '';
         visible.forEach(function (row) {
@@ -296,7 +378,9 @@
             html = '<tr><td colspan="12" class="empty">No reports found.</td></tr>';
         }
         byId('reportRows').innerHTML = html;
-        byId('rowCount').textContent = query
+        var hasFilter = byId('filterShift').value || byId('filterStaff').value ||
+            byId('filterDate').value || lower(byId('rowSearch').value).trim();
+        byId('rowCount').textContent = hasFilter
             ? visible.length + ' of ' + filtered.length + ' matching report(s)'
             : reports.length + ' report(s)';
         byId('rowsMoreWrap').classList.toggle('hidden', filtered.length <= visible.length);
@@ -368,6 +452,7 @@
             setReportsStatus('That report could not be found. Refresh the list.');
             return;
         }
+        setPrintOrientation(false);
         var imageUrl = String(row[10] || '').trim();
         var thumb = imageUrl ? ER.driveThumb(imageUrl, 1400) : '';
         var html = '<img class="print-logo" src="assets/logo.png" alt="Company logo">' +
@@ -425,6 +510,7 @@
             reports = reports.filter(function (item) {
                 return String(item[12]) !== String(id);
             });
+            populateFilters();
             renderReports();
             updateStats();
             setReportsStatus('Report deleted. Confirming...');
@@ -445,10 +531,7 @@
     }
 
     function exportCsv() {
-        var query = lower(byId('rowSearch').value).trim();
-        var filtered = reports.filter(function (row) {
-            return reportMatches(row, query);
-        });
+        var filtered = filteredReports();
         var headers = ['Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift',
             'Location', 'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks',
             'Photo URL', 'Photo Name', 'ID'];
@@ -469,6 +552,109 @@
             URL.revokeObjectURL(url);
         }, 1000);
         setReportsStatus('CSV exported (' + filtered.length + ' report(s)).');
+    }
+
+    function setPrintOrientation(landscape) {
+        var style = byId('printPageSize');
+        if (!style) {
+            style = document.createElement('style');
+            style.id = 'printPageSize';
+            document.head.appendChild(style);
+        }
+        style.textContent = landscape
+            ? '@page { size: A4 landscape; margin: 10mm; }'
+            : '@page { size: A4 portrait; margin: 14mm; }';
+    }
+
+    function buildPrintTable() {
+        var rows = filteredReports();
+        var html = '<img class="print-logo" src="assets/logo.png" alt="Company logo">' +
+            '<h1>ERROR REPORTS</h1>' +
+            '<p class="print-sub">' + ER.escapeHtml(filterSummary()) + '</p>' +
+            '<p class="print-meta">' + rows.length + ' report(s) &middot; Generated ' +
+            ER.escapeHtml(ER.nowStamp()) + '</p>' +
+            '<table class="print-table">' +
+            '<thead><tr>' +
+            '<th>Timestamp</th><th>Receipt Date</th><th>Staff No.</th><th>Staff Name</th><th>Shift</th>' +
+            '<th>Location</th><th>Receipt Ref. #</th><th>UIN #</th><th>Error Description</th><th>Remarks</th><th>Photo</th>' +
+            '</tr></thead><tbody>';
+        rows.forEach(function (row) {
+            html += '<tr>' +
+                '<td>' + ER.escapeHtml(ER.formatTimestamp(row[0])) + '</td>' +
+                '<td>' + ER.escapeHtml(ER.formatDate(row[1])) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 2)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 3)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 4)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 5)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 6)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 7)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 8)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 9)) + '</td>' +
+                '<td>' + (field(row, 10) ? 'Yes' : 'No') + '</td>' +
+                '</tr>';
+        });
+        html += '</tbody></table>' +
+            '<p class="print-count">' + rows.length +
+            ' report(s) shown. Printed from the Error Report Form admin page.</p>';
+        return html;
+    }
+
+    function printTable() {
+        var rows = filteredReports();
+        if (!rows.length) {
+            setTableStatus('No reports match the current filters.');
+            return;
+        }
+        setPrintOrientation(true);
+        byId('printSheet').innerHTML = buildPrintTable();
+        setTableStatus(rows.length + ' report(s) opened in the print dialog.');
+        setTimeout(function () {
+            window.print();
+        }, 400);
+    }
+
+    function exportExcel() {
+        if (!window.XLSX) {
+            setTableStatus('The Excel writer is unavailable. Reload the page.');
+            return;
+        }
+        var rows = filteredReports();
+        if (!rows.length) {
+            setTableStatus('No reports match the current filters.');
+            return;
+        }
+        var data = [['Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift', 'Location',
+            'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks', 'Photo URL', 'Photo Name', 'ID']];
+        rows.forEach(function (row) {
+            data.push([
+                ER.formatTimestamp(row[0]), ER.formatDate(row[1]), field(row, 2), field(row, 3),
+                field(row, 4), field(row, 5), field(row, 6), field(row, 7),
+                field(row, 8), field(row, 9), field(row, 10), field(row, 11), field(row, 12)
+            ]);
+        });
+        var sheet = XLSX.utils.aoa_to_sheet(data);
+        sheet['!cols'] = [
+            { wch: 20 }, { wch: 13 }, { wch: 11 }, { wch: 22 }, { wch: 9 }, { wch: 18 },
+            { wch: 16 }, { wch: 14 }, { wch: 32 }, { wch: 38 }, { wch: 42 }, { wch: 26 }, { wch: 20 }
+        ];
+        var book = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(book, sheet, 'Error Reports');
+        XLSX.writeFile(book, 'error_reports_' + ER.todayValue().replace(/-/g, '') + '.xlsx');
+        setTableStatus(rows.length + ' report(s) downloaded as an Excel file.');
+    }
+
+    function exportPdf() {
+        var rows = filteredReports();
+        if (!rows.length) {
+            setTableStatus('No reports match the current filters.');
+            return;
+        }
+        setPrintOrientation(true);
+        byId('printSheet').innerHTML = buildPrintTable();
+        setTableStatus('In the print dialog choose "Save as PDF" as the destination to get the PDF file.');
+        setTimeout(function () {
+            window.print();
+        }, 400);
     }
 
     function rosterMatches(row, query) {
@@ -778,6 +964,34 @@
             reportLimit = 100;
             renderReports();
         });
+        byId('filterShift').addEventListener('change', function () {
+            rebuildStaffFilter();
+            reportLimit = 100;
+            renderReports();
+            setTableStatus('');
+        });
+        byId('filterStaff').addEventListener('change', function () {
+            reportLimit = 100;
+            renderReports();
+            setTableStatus('');
+        });
+        byId('filterDate').addEventListener('change', function () {
+            reportLimit = 100;
+            renderReports();
+            setTableStatus('');
+        });
+        byId('btn-clear-filters').addEventListener('click', function () {
+            byId('filterShift').value = '';
+            rebuildStaffFilter();
+            byId('filterDate').value = '';
+            byId('rowSearch').value = '';
+            reportLimit = 100;
+            renderReports();
+            setTableStatus('Filters cleared.');
+        });
+        byId('btn-print-table').addEventListener('click', printTable);
+        byId('btn-excel').addEventListener('click', exportExcel);
+        byId('btn-pdf').addEventListener('click', exportPdf);
         byId('btn-rows-more').addEventListener('click', function () {
             reportLimit += 100;
             renderReports();
