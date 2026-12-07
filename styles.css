@@ -622,6 +622,32 @@ textarea.invalid {
     font-size: 12px;
     font-weight: 700;
 }
+th.sortable { padding: 0; }
+.sort-btn {
+    display: block;
+    width: 100%;
+    padding: 9px 10px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    line-height: 1.4;
+    text-align: left;
+    text-transform: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.sort-btn:hover,
+.sort-btn:focus-visible {
+    color: var(--blue-dark);
+    background: #eaf1f5;
+    outline: none;
+}
+.sort-btn.active { color: var(--blue-dark); }
+.sort-arrow { font-size: 9px; margin-left: 3px; }
 
 .table-wrap {
     overflow-x: auto;

@@ -1,7 +1,7 @@
 (function () {
     var byId = ER.byId;
     var PASSWORD_KEY = 'staffFormsAdminPassword';
-    var VERSION = '20261207b';
+    var VERSION = '20261207c';
     var adminPassword = '';
     var reports = [];
     var roster = [];
@@ -13,6 +13,8 @@
     var descriptionLimit = 100;
     var rosterPreview = [];
     var currentRecordId = '';
+    var sortKey = 'time';
+    var sortDir = -1;
 
     function setLoginStatus(text) {
         byId('loginStatus').textContent = text || '';
@@ -321,12 +323,41 @@
         var shift = byId('filterShift').value;
         var staff = byId('filterStaff').value;
         var date = byId('filterDate').value;
-        return reports.filter(function (row) {
+        var rows = reports.filter(function (row) {
             if (shift && field(row, 4) !== shift) return false;
             if (staff && field(row, 3) !== staff) return false;
             if (date && normalizeDate(row[1]) !== date) return false;
             return reportMatches(row, query);
         });
+        return sortReports(rows);
+    }
+
+    function sortValue(row) {
+        if (sortKey === 'shift') return lower(field(row, 4));
+        if (sortKey === 'staff') return lower(field(row, 3));
+        if (sortKey === 'receipt') return normalizeDate(row[1]);
+        return rowTime(row);
+    }
+
+    function sortReports(rows) {
+        return rows.slice().sort(function (a, b) {
+            var av = sortValue(a);
+            var bv = sortValue(b);
+            if (av < bv) return -sortDir;
+            if (av > bv) return sortDir;
+            return rowTime(b) - rowTime(a);
+        });
+    }
+
+    function updateSortHeaders() {
+        var buttons = document.querySelectorAll('.sort-btn');
+        for (var i = 0; i < buttons.length; i++) {
+            var key = buttons[i].getAttribute('data-sort');
+            var active = key === sortKey;
+            buttons[i].classList.toggle('active', active);
+            var arrow = buttons[i].querySelector('.sort-arrow');
+            if (arrow) arrow.textContent = active ? (sortDir === 1 ? '\u25b2' : '\u25bc') : '';
+        }
     }
 
     function filterSummary() {
@@ -992,6 +1023,22 @@
         byId('btn-print-table').addEventListener('click', printTable);
         byId('btn-excel').addEventListener('click', exportExcel);
         byId('btn-pdf').addEventListener('click', exportPdf);
+
+        var sortButtons = document.querySelectorAll('.sort-btn');
+        for (var s = 0; s < sortButtons.length; s++) {
+            sortButtons[s].addEventListener('click', function () {
+                var key = this.getAttribute('data-sort');
+                if (key === sortKey) {
+                    sortDir = -sortDir;
+                } else {
+                    sortKey = key;
+                    sortDir = (key === 'time' || key === 'receipt') ? -1 : 1;
+                }
+                reportLimit = 100;
+                renderReports();
+                updateSortHeaders();
+            });
+        }
         byId('btn-rows-more').addEventListener('click', function () {
             reportLimit += 100;
             renderReports();
@@ -1100,6 +1147,7 @@
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && !byId('recordModal').classList.contains('hidden')) closeRecord();
         });
+        updateSortHeaders();
     }
 
     function init() {
