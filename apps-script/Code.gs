@@ -300,7 +300,8 @@ function adminPassword() {
   } catch (err) {
     stored = '';
   }
-  return stored || ADMIN_PASSWORD;
+  // Trim so a password pasted with a trailing newline or space still works.
+  return String(stored || ADMIN_PASSWORD).trim();
 }
 
 function adminPasswordConfigured() {
@@ -316,7 +317,7 @@ function adminError() {
 
 function isAdmin(password) {
   if (!adminPasswordConfigured()) return false;
-  return String(password || '') === adminPassword();
+  return String(password || '').trim() === adminPassword();
 }
 
 function ensureSheet() {
