@@ -112,19 +112,18 @@
                 <h2>3. Photo evidence</h2>
                 <span class="pill subtle">Optional</span>
             </div>
-            <p class="section-note">Use the phone camera to capture the document or screen. The photo is compressed and saved with the report.</p>
+            <p class="section-note">Use the phone camera to capture the document or screen. You can add several photos; each one is compressed and saved with the report.</p>
 
             <div class="photo-actions">
                 <label class="btn primary photo-btn" for="f-camera">Take photo</label>
                 <label class="btn secondary photo-btn" for="f-gallery">Choose photo</label>
-                <button type="button" class="btn ghost" id="btn-remove-photo" hidden>Remove</button>
+                <button type="button" class="btn ghost" id="btn-clear-photos" hidden>Remove all</button>
             </div>
             <input type="file" id="f-camera" class="file-hidden" accept="image/*" capture="environment">
-            <input type="file" id="f-gallery" class="file-hidden" accept="image/*">
-            <p class="hint" id="photoStatus">No photo attached.</p>
-            <div class="photo-preview hidden" id="photo-preview">
-                <img id="photo-image" alt="Photo preview">
-            </div>
+            <input type="file" id="f-gallery" class="file-hidden" accept="image/*" multiple>
+            <input type="file" id="f-replace" class="file-hidden" accept="image/*">
+            <p class="hint" id="photoStatus">No photos attached.</p>
+            <div class="photo-gallery hidden" id="photo-gallery"></div>
         </section>
 
         <section class="card">
@@ -133,7 +132,7 @@
                 <p>Check that the staff number, location, and error description are correct. Photos are stored in a private folder and shared only with the admin.</p>
                 <label class="check-line">
                     <input type="checkbox" id="f-confirm">
-                    <span>I confirm that the details above are accurate and the photo contains no unnecessary personal information. <span class="req">*</span></span>
+                    <span>I confirm that the details above are accurate and the photos contain no unnecessary personal information. <span class="req">*</span></span>
                 </label>
             </div>
 
@@ -154,7 +153,7 @@
         <div class="dialog-banner">SUBMITTED</div>
         <h2>Error report saved</h2>
         <p>The report was sent to the admin for review.</p>
-        <p class="dialog-note hidden" id="photoWarning">The report was saved, but the photo upload failed. Please send the photo to the admin.</p>
+        <p class="dialog-note hidden" id="photoWarning">The report was saved, but the photo upload failed. Please send the photos to the admin.</p>
         <button type="button" class="btn primary" id="btn-success-ok">OK</button>
     </div>
 </div>
@@ -168,8 +167,8 @@
     </div>
 </div>
 
-<script src="config.js?v=20261207c"></script>
-<script src="common.js?v=20261207c"></script>
-<script src="app.js?v=20261207c"></script>
+<script src="config.js?v=20261208a"></script>
+<script src="common.js?v=20261208a"></script>
+<script src="app.js?v=20261208a"></script>
 </body>
 </html>

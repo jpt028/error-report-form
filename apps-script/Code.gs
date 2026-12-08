@@ -28,6 +28,7 @@ var ADMIN_PASSWORD_PLACEHOLDER = 'CHANGE_THIS_PASSWORD';
 var ADMIN_PASSWORD_PROPERTY = 'ADMIN_PASSWORD';
 var IMAGE_FOLDER_NAME = 'Error Report Images';
 var MAX_IMAGE_BASE64 = 16 * 1024 * 1024;
+var MAX_IMAGES = 8;
 
 var SUBMISSION_HEADERS = [
   'Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift',
@@ -150,12 +151,12 @@ function submitForm(payload) {
     return output({ ok: true, id: id, duplicate: true });
   }
 
-  var image = { url: '', name: '' };
+  var upload = { url: '', name: '', saved: 0, failed: 0 };
   try {
-    image = saveImage(payload);
+    upload = saveImages(payload);
   } catch (err) {
     console.error('Photo upload failed', err);
-    image = { url: '', name: 'UPLOAD FAILED' };
+    upload = { url: '', name: 'UPLOAD FAILED', saved: 0, failed: 1 };
   }
 
   sheet.appendRow([
@@ -169,28 +170,38 @@ function submitForm(payload) {
     String(payload.uin || '').trim(),
     errorDescription,
     String(payload.remarks || ''),
-    image.url,
-    image.name,
+    upload.url,
+    upload.name,
     id,
     String(payload.linkId || '')
   ]);
 
-  return output({ ok: true, id: id, imageSaved: !!image.url });
+  return output({ ok: true, id: id, imageSaved: upload.saved > 0, imagesSaved: upload.saved, imagesFailed: upload.failed });
 }
 
 function checkSubmission(id) {
   var key = String(id || '');
-  if (!key) return { ok: true, found: false, image: false };
+  if (!key) return { ok: true, found: false, image: false, images: 0 };
   var sheet = ensureSheet();
   var last = sheet.getLastRow();
-  if (last < 2) return { ok: true, found: false, image: false };
+  if (last < 2) return { ok: true, found: false, image: false, images: 0 };
   var values = sheet.getRange(2, 11, last - 1, 3).getValues();
   for (var i = 0; i < values.length; i++) {
     if (String(values[i][2]) === key) {
-      return { ok: true, found: true, image: !!String(values[i][0] || '') };
+      var count = countLines(String(values[i][0] || ''));
+      return { ok: true, found: true, image: count > 0, images: count };
     }
   }
-  return { ok: true, found: false, image: false };
+  return { ok: true, found: false, image: false, images: 0 };
+}
+
+function countLines(text) {
+  var parts = String(text || '').split(/\r?\n/);
+  var count = 0;
+  for (var i = 0; i < parts.length; i++) {
+    if (String(parts[i]).trim()) count++;
+  }
+  return count;
 }
 
 function findSubmissionRow(sheet, id) {
@@ -202,6 +213,39 @@ function findSubmissionRow(sheet, id) {
     if (String(values[i][0]) === id) return i + 2;
   }
   return -1;
+}
+
+function saveImages(payload) {
+  var list = Array.isArray(payload.images) ? payload.images : [];
+  if (!list.length && String(payload.imageData || '')) {
+    list = [{ data: payload.imageData, type: payload.imageType, name: payload.imageName }];
+  }
+  var urls = [];
+  var names = [];
+  var failed = 0;
+  for (var i = 0; i < list.length && i < MAX_IMAGES; i++) {
+    var item = list[i] || {};
+    if (!String(item.data || '')) continue;
+    try {
+      var saved = saveImage({
+        imageData: item.data,
+        imageType: item.type,
+        imageName: item.name,
+        staffNo: payload.staffNo,
+        index: i + 1
+      });
+      if (saved.url) {
+        urls.push(saved.url);
+        names.push(saved.name);
+      } else {
+        failed++;
+      }
+    } catch (err) {
+      console.error('Photo upload failed for photo ' + (i + 1), err);
+      failed++;
+    }
+  }
+  return { url: urls.join('\n'), name: names.join('\n'), saved: urls.length, failed: failed };
 }
 
 function saveImage(payload) {
@@ -218,7 +262,8 @@ function saveImage(payload) {
   if (!originalName) originalName = 'photo.jpg';
   var staff = String(payload.staffNo || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_');
   var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
-  var finalName = (staff ? staff + '_' : '') + stamp + '_' + originalName;
+  var index = Number(payload.index || 0);
+  var finalName = (staff ? staff + '_' : '') + stamp + (index ? '_' + index : '') + '_' + originalName;
 
   var bytes = Utilities.base64Decode(data);
   var blob = Utilities.newBlob(bytes, mime, finalName);

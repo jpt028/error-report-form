@@ -4,8 +4,13 @@
     var lookupTimer = null;
     var lookupSeq = 0;
     var staffFound = false;
-    var photoData = '';
-    var photoType = 'image/jpeg';
+    var photos = [];
+    var photoBusy = false;
+    var replaceIndex = -1;
+    var submittedPhotoCount = 0;
+    var submitSucceeded = false;
+    var MAX_PHOTOS = 8;
+    var MAX_SOURCE_BYTES = 25 * 1024 * 1024;
     var submitting = false;
     var combos = {};
 
@@ -246,6 +251,12 @@
             getValue: function () {
                 return hidden.value;
             },
+            clear: function () {
+                input.value = '';
+                hidden.value = '';
+                input.classList.remove('invalid');
+                close();
+            },
             hasValue: function () {
                 return !!hidden.value;
             },
@@ -321,37 +332,144 @@
         }, 450);
     }
 
-    function resetPhoto() {
-        photoData = '';
-        photoType = 'image/jpeg';
-        byId('photo-image').removeAttribute('src');
-        byId('photo-preview').classList.add('hidden');
-        byId('btn-remove-photo').hidden = true;
-        byId('photoStatus').textContent = 'No photo attached.';
-        byId('f-camera').value = '';
-        byId('f-gallery').value = '';
+    function setPhotoBusy(value) {
+        photoBusy = value;
+        byId('photoStatus').classList.toggle('busy', value);
     }
 
-    function handlePhoto(input) {
-        var file = input.files && input.files[0];
-        if (!file) return;
-        byId('photoStatus').textContent = 'Preparing photo...';
-        ER.compressImage(file, function (error, dataUrl, width, height) {
-            if (error) {
-                resetPhoto();
-                setMessage(error, 'error');
+    function updatePhotoStatus() {
+        if (photoBusy) {
+            byId('photoStatus').textContent = 'Preparing photo...';
+            return;
+        }
+        if (!photos.length) {
+            byId('photoStatus').textContent = 'No photos attached.';
+            return;
+        }
+        var total = 0;
+        for (var i = 0; i < photos.length; i++) total += photos[i].bytes || 0;
+        byId('photoStatus').textContent = photos.length +
+            (photos.length === 1 ? ' photo attached' : ' photos attached') +
+            ' (about ' + Math.max(1, Math.round(total / 1024)) + ' KB). ' +
+            'The first photo is used as the main evidence.';
+    }
+
+    function renderPhotos() {
+        var gallery = byId('photo-gallery');
+        var html = '';
+        for (var i = 0; i < photos.length; i++) {
+            var photo = photos[i];
+            html += '<figure class="photo-item">' +
+                '<img src="' + photo.url + '" alt="Photo ' + (i + 1) + '">' +
+                '<figcaption>' +
+                '<span class="photo-index">' + (i + 1) + '</span>' +
+                '<button type="button" class="mini" data-photo-action="replace" data-index="' + i + '">Replace</button>' +
+                '<button type="button" class="mini danger" data-photo-action="remove" data-index="' + i + '">Remove</button>' +
+                '</figcaption>' +
+                '</figure>';
+        }
+        gallery.innerHTML = html;
+        gallery.classList.toggle('hidden', !photos.length);
+        byId('btn-clear-photos').hidden = !photos.length;
+        updatePhotoStatus();
+    }
+
+    function resetPhotos() {
+        photos = [];
+        replaceIndex = -1;
+        photoBusy = false;
+        byId('f-camera').value = '';
+        byId('f-gallery').value = '';
+        byId('f-replace').value = '';
+        byId('photo-gallery').innerHTML = '';
+        renderPhotos();
+    }
+
+    function photoEntry(file, dataUrl) {
+        var parts = ER.dataUrlParts(dataUrl);
+        return {
+            url: dataUrl,
+            data: parts.data,
+            type: parts.type || 'image/jpeg',
+            name: 'error-report-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.jpg',
+            bytes: Math.round(parts.data.length * 0.75)
+        };
+    }
+
+    function handlePhotoFiles(fileList, replaceAt) {
+        var list = Array.prototype.slice.call(fileList || []);
+        if (!list.length) return;
+        if (replaceAt >= 0) list = list.slice(0, 1);
+
+        var room = MAX_PHOTOS - photos.length + (replaceAt >= 0 ? 1 : 0);
+        if (room <= 0) {
+            setMessage('You can attach up to ' + MAX_PHOTOS + ' photos. Remove one first.', 'error');
+            return;
+        }
+        if (list.length > room) {
+            setMessage('Only ' + room + ' more photo(s) can be added.', 'error');
+            list = list.slice(0, room);
+        }
+
+        setPhotoBusy(true);
+        updatePhotoStatus();
+        var index = 0;
+
+        function next() {
+            if (index >= list.length) {
+                setPhotoBusy(false);
+                renderPhotos();
                 return;
             }
-            var parts = ER.dataUrlParts(dataUrl);
-            photoData = parts.data;
-            photoType = parts.type || 'image/jpeg';
-            byId('photo-image').src = dataUrl;
-            byId('photo-preview').classList.remove('hidden');
-            byId('btn-remove-photo').hidden = false;
-            byId('photoStatus').textContent = 'Photo attached (' + width + ' \u00d7 ' + height + ' px, about ' + Math.round((photoData.length * 0.75) / 1024) + ' KB).';
-            setMessage('');
-        });
-        input.value = '';
+            var file = list[index++];
+            if (!file || !/^image\//.test(String(file.type || ''))) {
+                setMessage('Please choose an image file.', 'error');
+                next();
+                return;
+            }
+            if (file.size > MAX_SOURCE_BYTES) {
+                setMessage('That photo is too large. Please choose one under 25 MB.', 'error');
+                next();
+                return;
+            }
+            ER.compressImage(file, function (error, dataUrl) {
+                if (error) {
+                    setMessage(error, 'error');
+                    next();
+                    return;
+                }
+                var entry = photoEntry(file, dataUrl);
+                if (replaceAt >= 0 && photos[replaceAt]) {
+                    photos[replaceAt] = entry;
+                } else if (photos.length < MAX_PHOTOS) {
+                    photos.push(entry);
+                }
+                setMessage('');
+                next();
+            });
+        }
+
+        next();
+    }
+
+    function handleGalleryClick(event) {
+        var button = event.target.closest('[data-photo-action]');
+        if (!button) return;
+        var index = parseInt(button.getAttribute('data-index'), 10);
+        var action = button.getAttribute('data-photo-action');
+        if (action === 'remove') {
+            if (index >= 0 && index < photos.length) {
+                photos.splice(index, 1);
+                renderPhotos();
+                setMessage('');
+            }
+            return;
+        }
+        if (action === 'replace' && index >= 0 && index < photos.length) {
+            replaceIndex = index;
+            byId('f-replace').value = '';
+            byId('f-replace').click();
+        }
     }
 
     function scrollToElement(element) {
@@ -414,12 +532,13 @@
         }
         ER.jsonpGet({ action: 'check', id: clientId }, function (data) {
             if (data && data.ok && data.found) {
+                submitSucceeded = true;
                 setSubmitting(false);
                 byId('btn-submit').textContent = 'Submitted';
                 byId('btn-submit').disabled = true;
                 byId('submitHint').textContent = 'This report was submitted successfully.';
                 var warning = byId('photoWarning');
-                if (data.image === false && photoData) warning.classList.remove('hidden');
+                if (data.image === false && submittedPhotoCount) warning.classList.remove('hidden');
                 else warning.classList.add('hidden');
                 byId('successOverlay').classList.remove('hidden');
                 setMessage('');
@@ -438,13 +557,22 @@
     function submitForm(event) {
         event.preventDefault();
         if (submitting) return;
+        if (photoBusy) {
+            showError('Please wait for the photos to finish preparing, then submit again.', 'photoStatus');
+            return;
+        }
         var problem = validateForm();
         if (problem) {
             showError(problem.message, problem.target);
             return;
         }
-        var parts = ER.dataUrlParts(photoData ? 'data:' + photoType + ';base64,' + photoData : '');
+        var images = photos.map(function (photo) {
+            return { data: photo.data, type: photo.type, name: photo.name };
+        });
+        var first = images[0] || { data: '', type: 'image/jpeg', name: '' };
         var clientId = 'er-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+        submittedPhotoCount = images.length;
+        submitSucceeded = false;
         setSubmitting(true);
         setMessage('Submitting the error report...');
         ER.postPayload({
@@ -460,9 +588,10 @@
             uin: valueOf('f-uin'),
             errorDescription: combos.error.getValue(),
             remarks: valueOf('f-remarks'),
-            imageData: parts.data,
-            imageType: parts.type,
-            imageName: 'error-report-' + Date.now() + '.jpg'
+            images: images,
+            imageData: first.data,
+            imageType: first.type,
+            imageName: first.name
         }, function (ok) {
             if (!ok) {
                 failSubmit('Could not submit. Please check your internet connection and try again.');
@@ -471,6 +600,43 @@
             setMessage('Checking that the report was saved...');
             verifySubmission(clientId, 0);
         });
+    }
+
+    function resetForm() {
+        var simpleFields = ['f-staff-no', 'f-name', 'f-shift', 'f-receipt-ref', 'f-uin', 'f-remarks'];
+        for (var i = 0; i < simpleFields.length; i++) {
+            byId(simpleFields[i]).value = '';
+        }
+        byId('f-timestamp').value = ER.nowStamp();
+        byId('f-receipt-date').value = ER.todayValue();
+        byId('f-confirm').checked = false;
+        combos.location.clear();
+        combos.error.clear();
+        autoGrow(byId('f-remarks'));
+
+        var invalid = byId('reportForm').querySelectorAll('.invalid');
+        for (var j = 0; j < invalid.length; j++) invalid[j].classList.remove('invalid');
+
+        resetPhotos();
+        byId('photoWarning').classList.add('hidden');
+        setMessage('');
+        setSubmitting(false);
+        setStaffBadge('Waiting for staff no.');
+        byId('staffHint').textContent = 'The staff name and shift are filled in automatically from the roster.';
+
+        if (staffLinkId) {
+            byId('f-staff-no').readOnly = true;
+            lookupStaff('', staffLinkId);
+        } else {
+            clearStaffFields();
+            markStaffFound(false);
+            byId('f-staff-no').readOnly = false;
+        }
+
+        var first = byId('f-staff-no');
+        if (first && first.focus) {
+            try { first.focus({ preventScroll: true }); } catch (err) { first.focus(); }
+        }
     }
 
     function autoGrow(field) {
@@ -497,13 +663,22 @@
         });
 
         byId('f-camera').addEventListener('change', function () {
-            handlePhoto(this);
+            handlePhotoFiles(this.files, -1);
+            this.value = '';
         });
         byId('f-gallery').addEventListener('change', function () {
-            handlePhoto(this);
+            handlePhotoFiles(this.files, -1);
+            this.value = '';
         });
-        byId('btn-remove-photo').addEventListener('click', function () {
-            resetPhoto();
+        byId('f-replace').addEventListener('change', function () {
+            var target = replaceIndex;
+            replaceIndex = -1;
+            handlePhotoFiles(this.files, target);
+            this.value = '';
+        });
+        byId('photo-gallery').addEventListener('click', handleGalleryClick);
+        byId('btn-clear-photos').addEventListener('click', function () {
+            resetPhotos();
             setMessage('');
         });
 
@@ -515,6 +690,10 @@
         byId('reportForm').addEventListener('submit', submitForm);
         byId('btn-success-ok').addEventListener('click', function () {
             byId('successOverlay').classList.add('hidden');
+            if (submitSucceeded) {
+                submitSucceeded = false;
+                resetForm();
+            }
         });
         byId('btn-error-ok').addEventListener('click', function () {
             byId('errorOverlay').classList.add('hidden');

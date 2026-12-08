@@ -286,20 +286,51 @@ textarea.invalid {
     clip: rect(0, 0, 0, 0);
     border: 0;
 }
-.photo-preview {
+.photo-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
     margin-top: 12px;
-    padding: 8px;
+}
+.photo-item {
+    margin: 0;
+    overflow: hidden;
     background: #f6fafb;
     border: 1px solid var(--line);
     border-radius: 12px;
 }
-.photo-preview img {
+.photo-item img {
     display: block;
     width: 100%;
-    max-height: 430px;
-    object-fit: contain;
-    border-radius: 8px;
+    height: 140px;
+    object-fit: cover;
     background: #fff;
+}
+.photo-item figcaption {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+}
+.photo-index {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+.photo-item .mini {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 4px;
+    font-size: 11px;
+    white-space: nowrap;
 }
 
 .privacy-box {
@@ -686,6 +717,13 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
     border-radius: 6px;
     background: #f6f9fb;
 }
+.photo-count {
+    display: inline-block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+}
 .mini {
     min-height: 30px;
     padding: 4px 9px;
@@ -860,6 +898,10 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.record-images {
+    display: grid;
+    gap: 10px;
+}
 .record-image {
     margin-top: 14px;
     padding: 8px;
@@ -867,6 +909,7 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
     border: 1px solid var(--line);
     border-radius: 10px;
 }
+.record-images .record-image { margin-top: 0; }
 .record-image img {
     display: block;
     width: 100%;
@@ -959,10 +1002,22 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
         margin-top: 5mm;
         text-align: center;
     }
+    #printSheet .print-photo-block {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 3mm;
+    }
     #printSheet .print-image img {
+        display: block;
         max-width: 100%;
-        max-height: 95mm;
+        max-height: 82mm;
+        margin: 0 auto 1.5mm;
         object-fit: contain;
+    }
+    #printSheet .print-photo-block p {
+        margin: 0;
+        color: #444;
+        font-size: 9px;
     }
     #printSheet .print-foot {
         margin-top: 6mm;

@@ -1,7 +1,7 @@
 (function () {
     var byId = ER.byId;
     var PASSWORD_KEY = 'staffFormsAdminPassword';
-    var VERSION = '20261207c';
+    var VERSION = '20261208a';
     var adminPassword = '';
     var reports = [];
     var roster = [];
@@ -378,12 +378,13 @@
         var visible = filtered.slice(0, reportLimit);
         var html = '';
         visible.forEach(function (row) {
-            var imageUrl = String(row[10] || '').trim();
+            var urls = reportPhotoUrls(row);
+            var imageUrl = urls[0] || '';
             var thumb = imageUrl ? ER.driveThumb(imageUrl, 200) : '';
             var photoCell = imageUrl
                 ? '<a href="' + ER.escapeHtml(imageUrl) + '" target="_blank" rel="noopener">' +
                   (thumb ? '<img class="thumb" src="' + ER.escapeHtml(thumb) + '" alt="Report photo">' : 'Open photo') +
-                  '</a>'
+                  '</a>' + (urls.length > 1 ? '<span class="photo-count">+' + (urls.length - 1) + '</span>' : '')
                 : '<span class="muted">No photo</span>';
             var remarks = String(row[9] || '');
             html += '<tr>' +
@@ -425,6 +426,14 @@
         return null;
     }
 
+    // A report can carry several photos; the sheet stores one URL per line.
+    function reportPhotoUrls(row) {
+        return String(row[10] || '')
+            .split(/[\r\n]+/)
+            .map(function (item) { return String(item || '').trim(); })
+            .filter(function (item) { return !!item; });
+    }
+
     function recordField(label, value, full) {
         return '<div class="record-item' + (full ? ' full' : '') + '">' +
             '<span class="label">' + ER.escapeHtml(label) + '</span>' +
@@ -439,8 +448,7 @@
             return;
         }
         currentRecordId = String(id);
-        var imageUrl = String(row[10] || '').trim();
-        var thumb = imageUrl ? ER.driveThumb(imageUrl, 1000) : '';
+        var urls = reportPhotoUrls(row);
         var html = '<div class="record-grid">' +
             recordField('Timestamp', ER.formatTimestamp(row[0])) +
             recordField('Receipt Date', ER.formatDate(row[1])) +
@@ -453,11 +461,16 @@
             recordField('Error Description', row[8], true) +
             recordField('Remarks', row[9], true) +
             '</div>';
-        if (imageUrl) {
-            html += '<div class="record-image">' +
-                (thumb ? '<img src="' + ER.escapeHtml(thumb) + '" alt="Report photo">' : '') +
-                '<a href="' + ER.escapeHtml(imageUrl) + '" target="_blank" rel="noopener">Open the original photo</a>' +
-                '</div>';
+        if (urls.length) {
+            html += '<div class="record-images">';
+            urls.forEach(function (url, index) {
+                var thumb = ER.driveThumb(url, 1000);
+                html += '<div class="record-image">' +
+                    (thumb ? '<img src="' + ER.escapeHtml(thumb) + '" alt="Report photo ' + (index + 1) + '">' : '') +
+                    '<a href="' + ER.escapeHtml(url) + '" target="_blank" rel="noopener">Open photo ' + (index + 1) + ' (original)</a>' +
+                    '</div>';
+            });
+            html += '</div>';
         } else {
             html += '<p class="toolbar-note">No photo was attached to this report.</p>';
         }
@@ -484,8 +497,7 @@
             return;
         }
         setPrintOrientation(false);
-        var imageUrl = String(row[10] || '').trim();
-        var thumb = imageUrl ? ER.driveThumb(imageUrl, 1400) : '';
+        var urls = reportPhotoUrls(row);
         var html = '<img class="print-logo" src="assets/logo.png" alt="Company logo">' +
             '<h1>ERROR REPORT FORM</h1>' +
             '<p class="print-sub">Submitted ' + ER.escapeHtml(ER.formatTimestamp(row[0])) + '</p>' +
@@ -500,16 +512,21 @@
             '<tr><th>Error Description</th><td>' + ER.escapeHtml(row[8]) + '</td></tr>' +
             '<tr><th>Remarks</th><td>' + ER.escapeHtml(row[9]) + '</td></tr>' +
             '</table>';
-        if (imageUrl) {
-            html += '<div class="print-image">' +
-                (thumb ? '<img class="print-photo" src="' + ER.escapeHtml(thumb) + '" alt="Report photo">' : '') +
-                '<p>Photo: ' + ER.escapeHtml(imageUrl) + '</p>' +
-                '</div>';
+        if (urls.length) {
+            html += '<div class="print-image">';
+            urls.forEach(function (url, index) {
+                var thumb = ER.driveThumb(url, 1400);
+                html += '<div class="print-photo-block">' +
+                    (thumb ? '<img class="print-photo" src="' + ER.escapeHtml(thumb) + '" alt="Report photo ' + (index + 1) + '">' : '') +
+                    '<p>Photo ' + (index + 1) + ' of ' + urls.length + '</p>' +
+                    '</div>';
+            });
+            html += '</div>';
         }
         html += '<p class="print-foot">Printed from the Error Report Form admin page.</p>';
         byId('printSheet').innerHTML = html;
 
-        var photo = byId('printSheet').querySelector('.print-photo');
+        var printImages = byId('printSheet').querySelectorAll('.print-photo');
         var printed = false;
         function go() {
             if (printed) return;
@@ -518,10 +535,17 @@
                 window.print();
             }, 250);
         }
-        if (photo) {
-            photo.onload = go;
-            photo.onerror = go;
-            setTimeout(go, 1600);
+        if (printImages.length) {
+            var pending = printImages.length;
+            function done() {
+                pending--;
+                if (pending <= 0) go();
+            }
+            for (var p = 0; p < printImages.length; p++) {
+                printImages[p].onload = done;
+                printImages[p].onerror = done;
+            }
+            setTimeout(go, 2500);
         } else {
             setTimeout(go, 120);
         }
