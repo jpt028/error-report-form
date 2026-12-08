@@ -172,6 +172,38 @@ h1 {
     overflow-wrap: anywhere;
 }
 .hint.center { text-align: center; }
+.hint.error { color: var(--danger); }
+.hint.ok { color: var(--ok); }
+.checker-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    background: var(--ok-soft);
+    border: 1px solid #c8e6c9;
+    border-radius: 12px;
+}
+.checker-label {
+    margin-right: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.checker-staff {
+    margin-left: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.checker-banner .btn {
+    flex: none;
+    min-width: 0;
+    padding: 8px 12px;
+}
+#btn-checker-unlock { margin-top: 4px; }
 .section-note {
     margin: 0 0 12px;
     color: var(--muted);
@@ -372,6 +404,15 @@ textarea.invalid {
     font-size: 13px;
     line-height: 1.45;
 }
+.access-box {
+    max-width: 620px;
+    padding: 16px;
+    background: #f7fafb;
+    border: 1px solid #cfdce3;
+    border-radius: 12px;
+}
+.access-box .field { margin-bottom: 12px; }
+.access-box .toolbar { margin-bottom: 8px; }
 .check-line {
     display: flex;
     align-items: flex-start;

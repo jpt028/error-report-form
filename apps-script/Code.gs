@@ -10,6 +10,8 @@
  *    Project Settings > Script properties > Add script property
  *      ADMIN_PASSWORD = your password
  *    Use the same password as the other Staff Forms applications.
+ * 3b. If this project is standalone (not opened from the Sheet), also set:
+ *      SPREADSHEET_ID = the id from the Sheet URL /d/<id>/edit
  * 4. Deploy > New deployment > Web app.
  *      Execute as: Me
  *      Who has access: Anyone
@@ -29,6 +31,8 @@ var LISTS_SHEET = 'Lists';
 var ADMIN_PASSWORD = 'CHANGE_THIS_PASSWORD';
 var ADMIN_PASSWORD_PLACEHOLDER = 'CHANGE_THIS_PASSWORD';
 var ADMIN_PASSWORD_PROPERTY = 'ADMIN_PASSWORD';
+var CHECKER_CODE_PROPERTY = 'CHECKER_ACCESS_CODE';
+var CHECKER_CODE_MIN = 6;
 var IMAGE_FOLDER_NAME = 'Error Report Images';
 var MAX_IMAGE_BASE64 = 16 * 1024 * 1024;
 var MAX_IMAGES = 8;
@@ -37,7 +41,8 @@ var SUBMISSION_HEADERS = [
   'Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift',
   'Location', 'Receipt Ref. No.', 'UIN No.', 'Error Description', 'Remarks',
   'Photo URL', 'Photo Name', 'ID', 'Link ID',
-  'Destination', 'Destination Status', 'Destination Ref', 'Destination Error'
+  'Destination', 'Destination Status', 'Destination Ref', 'Destination Error',
+  'Checker Staff No.', 'Checker Name'
 ];
 
 var ROSTER_HEADERS = [
@@ -74,6 +79,20 @@ function doGet(e) {
     result = lookupStaff(params.id || '', params.staff || '');
   } else if (action === 'check') {
     result = checkSubmission(params.id || '');
+  } else if (action === 'checkerSettings') {
+    result = {
+      ok: true,
+      required: checkerRequired(),
+      minLength: CHECKER_CODE_MIN
+    };
+  } else if (action === 'checkerLogin') {
+    result = validateChecker(params.staff || '', params.code || '');
+  } else if (action === 'checkerAdmin') {
+    if (!isAdmin(params.password)) {
+      result = { ok: false, error: adminError() };
+    } else {
+      result = { ok: true, required: checkerRequired(), code: checkerCode(), minLength: CHECKER_CODE_MIN };
+    }
   } else if (action === 'destinations') {
     result = {
       ok: true,
@@ -107,6 +126,18 @@ function doPost(e) {
     if (payload.action === 'uploadRoster') {
       if (!isAdmin(payload.password)) return output({ ok: false, error: adminError() });
       return uploadRoster(payload.rows || []);
+    }
+
+    if (payload.action === 'saveCheckerCode') {
+      if (!isAdmin(payload.password)) return output({ ok: false, error: adminError() });
+      var checkerCodeValue = String(payload.code || '').trim();
+      if (checkerCodeValue && checkerCodeValue.length < CHECKER_CODE_MIN) {
+        return output({ ok: false, error: 'Use at least ' + CHECKER_CODE_MIN + ' characters for the checker access code.' });
+      }
+      var props = PropertiesService.getScriptProperties();
+      if (checkerCodeValue) props.setProperty(CHECKER_CODE_PROPERTY, checkerCodeValue);
+      else props.deleteProperty(CHECKER_CODE_PROPERTY);
+      return output({ ok: true, required: !!checkerCodeValue });
     }
 
     if (payload.action === 'deleteRoster') {
@@ -156,6 +187,17 @@ function submitForm(payload) {
   if (!receiptRef) return output({ ok: false, error: 'Receipt reference number is required.' });
   if (!errorDescription) return output({ ok: false, error: 'Error description is required.' });
 
+  var checkerStaffNo = String(payload.checkerStaffNo || '').trim();
+  var checkerName = '';
+  if (checkerRequired() || checkerStaffNo) {
+    var checkerCheck = validateChecker(payload.checkerStaffNo || '', payload.checkerCode || '');
+    if (!checkerCheck.ok) {
+      return output({ ok: false, error: checkerCheck.error, checkerRequired: checkerRequired() });
+    }
+    checkerStaffNo = checkerCheck.checker.staffNo;
+    checkerName = checkerCheck.checker.name;
+  }
+
   var id = String(payload.clientId || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64) || Utilities.getUuid();
   var sheet = ensureSheet();
   var existing = findSubmissionRow(sheet, id);
@@ -175,7 +217,9 @@ function submitForm(payload) {
     uin: String(payload.uin || '').trim(),
     errorDescription: errorDescription,
     remarks: String(payload.remarks || ''),
-    linkId: String(payload.linkId || '')
+    linkId: String(payload.linkId || ''),
+    checkerStaffNo: checkerStaffNo,
+    checkerName: checkerName
   };
 
   // Archive in Drive, then deliver to the selected destination. The router
@@ -208,7 +252,9 @@ function submitForm(payload) {
     publication.destination,
     publication.status,
     publication.ref,
-    String(publication.error || '').slice(0, 400)
+    String(publication.error || '').slice(0, 400),
+    checkerStaffNo,
+    checkerName
   ]);
 
   return output({
@@ -220,7 +266,9 @@ function submitForm(payload) {
     destination: publication.destination,
     destinationStatus: publication.status,
     destinationRef: publication.ref,
-    destinationError: publication.error
+    destinationError: publication.error,
+    checkerStaffNo: checkerStaffNo,
+    checkerName: checkerName
   });
 }
 
@@ -341,8 +389,80 @@ function isAdmin(password) {
   return String(password || '').trim() === adminPassword();
 }
 
+/* ------------------------------------------------------------------ */
+/* Checker access                                                      */
+/* ------------------------------------------------------------------ */
+
+function checkerCode() {
+  try {
+    return String(PropertiesService.getScriptProperties()
+      .getProperty(CHECKER_CODE_PROPERTY) || '').trim();
+  } catch (err) {
+    return '';
+  }
+}
+
+function checkerRequired() {
+  return checkerCode() !== '';
+}
+
+function findRosterEntry(staffNo) {
+  var sheet = ensureRosterSheet();
+  var last = sheet.getLastRow();
+  if (last < 2) return null;
+  var wanted = String(staffNo || '').trim().toLowerCase();
+  if (!wanted) return null;
+  var values = sheet.getRange(2, 1, last - 1, ROSTER_HEADERS.length).getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0] || '').trim().toLowerCase() === wanted) {
+      return {
+        staffNo: String(values[i][0] || '').trim(),
+        name: String(values[i][1] || '').trim(),
+        shift: String(values[i][2] || '').trim()
+      };
+    }
+  }
+  return null;
+}
+
+/** Validates a checker staff number, and the shared code when it is enabled. */
+function validateChecker(staffNo, code) {
+  var staff = String(staffNo || '').trim();
+  if (!staff) {
+    return { ok: false, error: 'Enter your staff number to unlock the form.' };
+  }
+  if (checkerRequired() && String(code || '').trim() !== checkerCode()) {
+    return { ok: false, error: 'The checker access code is incorrect.' };
+  }
+  var entry = findRosterEntry(staff);
+  if (!entry) {
+    return { ok: false, error: 'That staff number is not in the staff roster. Ask the admin to add it.' };
+  }
+  return { ok: true, checker: entry };
+}
+
+/**
+ * The sheet can be bound to the script, or named explicitly with the
+ * SPREADSHEET_ID script property. The explicit id also makes a standalone
+ * project work after the Sheet has been shared with the script owner.
+ */
+function spreadsheet() {
+  var id = '';
+  try {
+    id = String(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID') || '').trim();
+  } catch (err) {
+    id = '';
+  }
+  if (id) return SpreadsheetApp.openById(id);
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (!active) {
+    throw new Error('No spreadsheet is bound to this script. Set SPREADSHEET_ID in Script properties to the Google Sheet ID.');
+  }
+  return active;
+}
+
 function ensureSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet();
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   for (var c = 1; c <= SUBMISSION_HEADERS.length; c++) {
@@ -357,7 +477,7 @@ function ensureSheet() {
 }
 
 function ensureRosterSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet();
   var sheet = ss.getSheetByName(ROSTER_SHEET);
   if (!sheet) sheet = ss.insertSheet(ROSTER_SHEET);
   if (sheet.getLastRow() === 0) {
@@ -373,7 +493,7 @@ function ensureRosterSheet() {
 }
 
 function ensureListsSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet();
   var sheet = ss.getSheetByName(LISTS_SHEET);
   if (!sheet) sheet = ss.insertSheet(LISTS_SHEET);
   if (sheet.getLastRow() === 0) {
@@ -533,7 +653,7 @@ function deleteListValue(type, value) {
 }
 
 function readRows() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet();
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet || sheet.getLastRow() < 2) return [];
   var range = sheet.getRange(2, 1, sheet.getLastRow() - 1, SUBMISSION_HEADERS.length);

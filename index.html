@@ -21,7 +21,36 @@
 
     <div id="message" class="message" role="alert" aria-live="polite"></div>
 
-    <form id="reportForm" novalidate>
+    <section class="card" id="checkerPanel">
+        <div class="card-head">
+            <h2>Checker access</h2>
+            <span class="pill subtle" id="checkerBadge">Locked</span>
+        </div>
+        <p class="section-note">Enter your own staff number to unlock the form. Every report records who submitted it.</p>
+        <div class="field-grid">
+            <div class="field">
+                <label for="f-checker-staff">Your Staff Number <span class="req">*</span></label>
+                <input type="text" id="f-checker-staff" placeholder="Type your staff number" autocomplete="off" inputmode="text" required>
+            </div>
+            <div class="field hidden" id="checkerCodeField">
+                <label for="f-checker-code">Access Code <span class="req">*</span></label>
+                <input type="password" id="f-checker-code" placeholder="Code from the admin" autocomplete="off" required>
+            </div>
+        </div>
+        <button type="button" class="btn primary" id="btn-checker-unlock">Unlock form</button>
+        <p class="hint" id="checkerStatus"></p>
+    </section>
+
+    <div class="checker-banner hidden" id="checkerBanner">
+        <div>
+            <span class="checker-label">Checker</span>
+            <strong id="checkerName"></strong>
+            <span class="checker-staff" id="checkerStaff"></span>
+        </div>
+        <button type="button" class="btn ghost" id="btn-checker-lock">Change</button>
+    </div>
+
+    <form id="reportForm" class="hidden" novalidate>
         <section class="card">
             <div class="card-head">
                 <h2>1. Report details</h2>
@@ -182,8 +211,8 @@
     </div>
 </div>
 
-<script src="config.js?v=20261208b"></script>
-<script src="common.js?v=20261208b"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="config.js?v=20261208c"></script>
+<script src="common.js?v=20261208c"></script>
+<script src="app.js?v=20261208c"></script>
 </body>
 </html>

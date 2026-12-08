@@ -60,6 +60,11 @@ manually. The report is saved with whatever name and shift were submitted.
    - Value: the same password used by the other Staff Forms applications.
    - The script refuses admin requests while the code still contains the
      `CHANGE_THIS_PASSWORD` placeholder.
+   - Optional: if this is a standalone Apps Script project rather than one
+     opened from the Sheet, add `SPREADSHEET_ID` with the Sheet ID from its URL
+     (`/d/<id>/edit`).
+   - Optional: `CHECKER_ACCESS_CODE` can be set here, but the admin page's
+     **Checker Access** tab is the easier way to manage it.
 5. Click **Deploy > New deployment**.
    - Type: **Web app**
    - Execute as: **Me**
@@ -117,6 +122,32 @@ To add a destination, append an entry to `REPORT_DESTINATION_PROVIDERS` with an
 `npm test`. Keep all credentials in Script properties and return only a
 non-secret `ref`.
 
+## Checker access
+
+The staff form is locked by default in the sense that a checker must enter their
+own staff number before the report fields appear. When an access code is set,
+the form also asks for that code.
+
+1. Log in to the admin page.
+2. Open **Checker Access**.
+3. Enter a code of at least 6 characters and click **Save code**.
+4. Share the form link and the code with your checkers.
+
+Every report now stores:
+
+- **Checker Staff No.** - the person who submitted the form.
+- **Checker Name** - taken from the staff roster.
+
+The backend validates the staff number against the **Roster** sheet, so add your
+checkers to the roster before turning the code on. **Turn off** removes the code
+while still requiring a roster staff number; this is useful for testing.
+
+The code is stored in the Script Property `CHECKER_ACCESS_CODE`. The admin page
+can read and change it, but the staff form never receives it until a checker
+types it. A shared code stops people who merely have the link; it does not stop
+a checker from typing another checker's staff number. If you need per-checker
+codes later, add a code column to the roster and validate it per row.
+
 ### 2. Configure the site
 
 1. Open `config.js`.
@@ -135,8 +166,8 @@ Live links after deployment:
 
 - Staff form: `https://jpt028.github.io/error-report-form/`
 - Admin page: `https://jpt028.github.io/error-report-form/admin.html`
-- Latest staff form: `https://jpt028.github.io/error-report-form/?v=20261207b`
-- Latest admin page: `https://jpt028.github.io/error-report-form/admin.html?v=20261207b`
+- Latest staff form: `https://jpt028.github.io/error-report-form/?v=20261208c`
+- Latest admin page: `https://jpt028.github.io/error-report-form/admin.html?v=20261208c`
 
 Use the cache-busted links after an update.
 
@@ -160,7 +191,10 @@ everywhere.
 - **Refresh all** reloads reports, roster, and dropdown lists.
 - **Export CSV** exports the current filtered results, including photo links.
 - **Search** checks staff number, staff name, shift, location, receipt reference,
-  UIN, error description, remarks, and dates. It combines with the filters.
+  UIN, error description, remarks, checker staff number, checker name, and dates.
+  It combines with the filters.
+- **Checker** in the table, the record view, the printed report, and the
+  Excel/CSV export shows who submitted the report.
 - **Report table** buttons export everything currently filtered:
   - **Print table** prints a landscape A4 table of the filtered reports.
   - **Download Excel** saves a real `.xlsx` file with all columns, including the
@@ -173,6 +207,15 @@ everywhere.
   Drive folder, so delete unneeded photos there as well.
 - Tables show 100 rows at a time with a **Show more** button. This keeps the page
   fast with thousands of reports.
+
+### Checker Access tab
+
+- Shows whether the checker gate is **on** or **off**.
+- Enter a code of at least 6 characters and click **Save code**.
+- **Turn off** removes the code; checkers still have to enter a roster staff
+  number, but no access code is required.
+- Checkers must be present in the **Staff Roster** tab before they can unlock
+  the form.
 
 ### Dropdown Lists tab
 
@@ -208,16 +251,20 @@ also open the normal form and type their staff number.
 ## Staff workflow
 
 1. Open the form link, or the personal link sent by the admin.
-2. Check the receipt date and timestamp.
-3. Type the staff number. The name and shift load automatically from the roster.
-4. Select a **Location** and an **Error Description** by typing to search.
-5. Enter the **Receipt Ref. #** and optional **UIN #**.
-6. Add **Remarks** if needed.
-7. Use **Take photo** to open the phone camera. **Choose photo** opens the gallery
+2. Enter **Your Staff Number** and, when enabled, the checker access code. The
+   form unlocks and shows who is submitting.
+3. Check the receipt date and timestamp.
+4. Type the staff number of the staff member being reported. The name and shift
+   load automatically from the roster.
+5. Select a **Location** and an **Error Description** by typing to search.
+6. Enter the **Receipt Ref. #** and optional **UIN #**.
+7. Add **Remarks** if needed.
+8. Use **Take photo** to open the phone camera. **Choose photo** opens the gallery
    instead. The captured image is compressed, saved with the report, and shown
    as a preview immediately.
-8. Tick the confirmation checkbox and tap **Submit Error Report**.
-9. A large **SUBMITTED** dialog confirms the report. Duplicate taps are blocked.
+9. Tick the confirmation checkbox and tap **Submit Error Report**.
+10. A large **SUBMITTED** dialog confirms the report. Duplicate taps are blocked.
+11. **Change** in the checker banner locks the form so the next checker can sign in.
 
 ## Photos and data
 
@@ -228,7 +275,7 @@ also open the normal form and type their staff number.
 - The Sheet stores the Drive URL and file name, not the image bytes.
 - The form requires HTTPS for camera capture. GitHub Pages provides HTTPS.
 - Staff should not receive the admin link. Only the admin page is password
-  protected; the staff form is meant to be shared.
+  protected; the staff form uses the checker access gate instead.
 
 ## Notes
 
@@ -241,4 +288,4 @@ also open the normal form and type their staff number.
   Drive and that the file is under 16 MB after base64 encoding.
 - If the admin page reports that the password is not configured, set the
   `ADMIN_PASSWORD` script property and deploy a new version.
-- Use a cache-busting query such as `?v=20261207b` after publishing an update.
+- Use a cache-busting query such as `?v=20261208c` after publishing an update.

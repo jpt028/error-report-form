@@ -1,7 +1,7 @@
 (function () {
     var byId = ER.byId;
     var PASSWORD_KEY = 'staffFormsAdminPassword';
-    var VERSION = '20261208a';
+    var VERSION = '20261208c';
     var adminPassword = '';
     var reports = [];
     var roster = [];
@@ -238,6 +238,53 @@
         });
     }
 
+    function loadCheckerAccess() {
+        if (!adminPassword) return;
+        byId('checkerAccessState').textContent = 'Loading checker access...';
+        byId('checkerAccessState').className = 'hint';
+        ER.jsonpGet({ action: 'checkerAdmin', password: adminPassword }, function (data) {
+            if (data && data.ok) {
+                byId('checkerAccessState').textContent = data.required
+                    ? 'Checker access is ON. Checkers must enter their staff number and the code.'
+                    : 'Checker access is OFF. Anyone with the form link can submit.';
+                byId('checkerAccessState').className = 'hint ' + (data.required ? 'ok' : 'error');
+                byId('checkerCodeInput').value = data.code || '';
+                setCheckerCodeStatus(data.required ? 'Checker access is on.' : 'Checker access is off.');
+            } else {
+                byId('checkerAccessState').textContent = (data && data.error) || 'Could not load checker access.';
+                byId('checkerAccessState').className = 'hint error';
+            }
+        }, function () {
+            byId('checkerAccessState').textContent = 'Could not reach the server. Check your connection.';
+            byId('checkerAccessState').className = 'hint error';
+        });
+    }
+
+    function saveCheckerCode(code) {
+        var value = String(code || '').trim();
+        if (value && value.length < 6) {
+            setCheckerCodeStatus('Use at least 6 characters for the access code.');
+            return;
+        }
+        setCheckerCodeStatus('Saving...');
+        ER.postPayload({
+            action: 'saveCheckerCode',
+            password: adminPassword,
+            code: value
+        }, function (ok) {
+            if (!ok) {
+                setCheckerCodeStatus('Could not send the change. Check your connection.');
+                return;
+            }
+            setCheckerCodeStatus('Saved. Confirming...');
+            setTimeout(loadCheckerAccess, 900);
+        });
+    }
+
+    function setCheckerCodeStatus(text) {
+        byId('checkerCodeStatus').textContent = text || '';
+    }
+
     function refreshAll() {
         if (!adminPassword) return;
         setReportsStatus('Refreshing reports, roster, and lists...');
@@ -257,7 +304,8 @@
         if (!query) return true;
         var values = [
             row[0], ER.formatTimestamp(row[0]), row[1], ER.formatDate(row[1]),
-            row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9]
+            row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9],
+            row[18], row[19]
         ];
         for (var i = 0; i < values.length; i++) {
             if (lower(values[i]).indexOf(query) > -1) return true;
@@ -387,6 +435,11 @@
                   '</a>' + (urls.length > 1 ? '<span class="photo-count">+' + (urls.length - 1) + '</span>' : '')
                 : '<span class="muted">No photo</span>';
             var remarks = String(row[9] || '');
+            var checkerNo = field(row, 18);
+            var checkerName = field(row, 19);
+            var checkerCell = checkerNo
+                ? ER.escapeHtml(checkerNo) + (checkerName ? ' &middot; ' + ER.escapeHtml(checkerName) : '')
+                : '<span class="muted">&mdash;</span>';
             html += '<tr>' +
                 '<td>' + ER.escapeHtml(ER.formatTimestamp(row[0])) + '</td>' +
                 '<td>' + ER.escapeHtml(ER.formatDate(row[1])) + '</td>' +
@@ -398,6 +451,7 @@
                 '<td>' + ER.escapeHtml(row[7]) + '</td>' +
                 '<td class="wrap">' + ER.escapeHtml(row[8]) + '</td>' +
                 '<td class="wrap" title="' + ER.escapeHtml(remarks) + '">' + ER.escapeHtml(truncate(remarks, 90)) + '</td>' +
+                '<td>' + checkerCell + '</td>' +
                 '<td>' + photoCell + '</td>' +
                 '<td><div class="row-actions">' +
                 '<button type="button" class="mini" data-action="view" data-id="' + ER.escapeHtml(row[12]) + '">View</button>' +
@@ -407,7 +461,7 @@
                 '</tr>';
         });
         if (!html) {
-            html = '<tr><td colspan="12" class="empty">No reports found.</td></tr>';
+            html = '<tr><td colspan="13" class="empty">No reports found.</td></tr>';
         }
         byId('reportRows').innerHTML = html;
         var hasFilter = byId('filterShift').value || byId('filterStaff').value ||
@@ -486,6 +540,8 @@
             recordField('UIN #', row[7]) +
             recordField('Error Description', row[8], true) +
             recordField('Remarks', row[9], true) +
+            recordField('Checker Staff No.', row[18] || 'Not recorded') +
+            recordField('Checker Name', row[19] || 'Not recorded') +
             recordField('Destination', destinationName(row)) +
             recordField('Delivery status', destinationStatusText(row)) +
             (String(row[16] || '').trim() ? recordField('Delivery ref', row[16], true) : '') +
@@ -541,6 +597,8 @@
             '<tr><th>UIN #</th><td>' + ER.escapeHtml(row[7]) + '</td></tr>' +
             '<tr><th>Error Description</th><td>' + ER.escapeHtml(row[8]) + '</td></tr>' +
             '<tr><th>Remarks</th><td>' + ER.escapeHtml(row[9]) + '</td></tr>' +
+            '<tr><th>Checker Staff No.</th><td>' + ER.escapeHtml(row[18] || 'Not recorded') + '</td></tr>' +
+            '<tr><th>Checker Name</th><td>' + ER.escapeHtml(row[19] || 'Not recorded') + '</td></tr>' +
             '<tr><th>Destination</th><td>' + ER.escapeHtml(destinationName(row)) + '</td></tr>' +
             '<tr><th>Delivery status</th><td>' + ER.escapeHtml(destinationStatusText(row)) + '</td></tr>' +
             (String(row[17] || '').trim() ? '<tr><th>Delivery error</th><td>' + ER.escapeHtml(row[17]) + '</td></tr>' : '') +
@@ -622,13 +680,15 @@
         var filtered = filteredReports();
         var headers = ['Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift',
             'Location', 'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks',
-            'Photo URL', 'Photo Name', 'ID', 'Destination', 'Delivery Status', 'Delivery Ref', 'Delivery Error'];
+            'Photo URL', 'Photo Name', 'ID', 'Destination', 'Delivery Status', 'Delivery Ref', 'Delivery Error',
+            'Checker Staff No.', 'Checker Name'];
         var lines = [headers.map(csvCell).join(',')];
         filtered.forEach(function (row) {
             lines.push([
                 row[0], ER.formatDate(row[1]), row[2], row[3], row[4], row[5], row[6],
                 row[7], row[8], row[9], row[10], row[11], row[12],
-                destinationName(row), destinationStatusText(row), row[16], row[17]
+                destinationName(row), destinationStatusText(row), row[16], row[17],
+                row[18], row[19]
             ].map(csvCell).join(','));
         });
         var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -665,7 +725,7 @@
             '<table class="print-table">' +
             '<thead><tr>' +
             '<th>Timestamp</th><th>Receipt Date</th><th>Staff No.</th><th>Staff Name</th><th>Shift</th>' +
-            '<th>Location</th><th>Receipt Ref. #</th><th>UIN #</th><th>Error Description</th><th>Remarks</th><th>Photo</th>' +
+            '<th>Location</th><th>Receipt Ref. #</th><th>UIN #</th><th>Error Description</th><th>Remarks</th><th>Checker</th><th>Photo</th>' +
             '</tr></thead><tbody>';
         rows.forEach(function (row) {
             html += '<tr>' +
@@ -679,6 +739,7 @@
                 '<td>' + ER.escapeHtml(field(row, 7)) + '</td>' +
                 '<td>' + ER.escapeHtml(field(row, 8)) + '</td>' +
                 '<td>' + ER.escapeHtml(field(row, 9)) + '</td>' +
+                '<td>' + ER.escapeHtml(field(row, 18)) + (field(row, 19) ? ' &middot; ' + ER.escapeHtml(field(row, 19)) : '') + '</td>' +
                 '<td>' + (field(row, 10) ? 'Yes' : 'No') + '</td>' +
                 '</tr>';
         });
@@ -714,20 +775,22 @@
         }
         var data = [['Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift', 'Location',
             'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks', 'Photo URL', 'Photo Name', 'ID',
-            'Destination', 'Delivery Status', 'Delivery Ref', 'Delivery Error']];
+            'Destination', 'Delivery Status', 'Delivery Ref', 'Delivery Error',
+            'Checker Staff No.', 'Checker Name']];
         rows.forEach(function (row) {
             data.push([
                 ER.formatTimestamp(row[0]), ER.formatDate(row[1]), field(row, 2), field(row, 3),
                 field(row, 4), field(row, 5), field(row, 6), field(row, 7),
                 field(row, 8), field(row, 9), field(row, 10), field(row, 11), field(row, 12),
-                destinationName(row), destinationStatusText(row), field(row, 16), field(row, 17)
+                destinationName(row), destinationStatusText(row), field(row, 16), field(row, 17),
+                field(row, 18), field(row, 19)
             ]);
         });
         var sheet = XLSX.utils.aoa_to_sheet(data);
         sheet['!cols'] = [
             { wch: 20 }, { wch: 13 }, { wch: 11 }, { wch: 22 }, { wch: 9 }, { wch: 18 },
             { wch: 16 }, { wch: 14 }, { wch: 32 }, { wch: 38 }, { wch: 42 }, { wch: 26 }, { wch: 20 },
-            { wch: 22 }, { wch: 20 }, { wch: 30 }, { wch: 40 }
+            { wch: 22 }, { wch: 20 }, { wch: 30 }, { wch: 40 }, { wch: 18 }, { wch: 24 }
         ];
         var book = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(book, sheet, 'Error Reports');
@@ -1034,7 +1097,7 @@
         for (var i = 0; i < tabs.length; i++) {
             tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
         }
-        var panels = ['reports', 'lists', 'roster'];
+        var panels = ['reports', 'lists', 'roster', 'access'];
         for (var p = 0; p < panels.length; p++) {
             byId('tab-' + panels[p]).classList.toggle('hidden', panels[p] !== name);
         }
@@ -1193,9 +1256,21 @@
         var tabs = document.querySelectorAll('.tab');
         for (var i = 0; i < tabs.length; i++) {
             tabs[i].addEventListener('click', function () {
-                setTab(this.getAttribute('data-tab'));
+                var name = this.getAttribute('data-tab');
+                setTab(name);
+                if (name === 'access') loadCheckerAccess();
             });
         }
+
+        byId('btn-save-checker-code').addEventListener('click', function () {
+            saveCheckerCode(byId('checkerCodeInput').value);
+        });
+        byId('btn-disable-checker-code').addEventListener('click', function () {
+            if (!window.confirm('Turn off checker access? Anyone with the form link will be able to submit again.')) return;
+            byId('checkerCodeInput').value = '';
+            saveCheckerCode('');
+        });
+        byId('btn-refresh-checker-code').addEventListener('click', loadCheckerAccess);
 
         byId('btn-record-close').addEventListener('click', closeRecord);
         byId('recordModal').addEventListener('click', function (event) {

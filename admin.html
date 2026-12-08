@@ -17,7 +17,7 @@
         <div class="admin-title">
             <p class="eyebrow">Staff Forms</p>
             <h1>Error Report Form - Admin</h1>
-            <p class="version-line">Version 20261208b</p>
+            <p class="version-line">Version 20261208c</p>
         </div>
     </header>
 
@@ -46,6 +46,7 @@
             <button type="button" class="tab active" data-tab="reports">Reports</button>
             <button type="button" class="tab" data-tab="lists">Dropdown Lists</button>
             <button type="button" class="tab" data-tab="roster">Staff Roster</button>
+            <button type="button" class="tab" data-tab="access">Checker Access</button>
         </div>
 
         <section class="panel" id="tab-reports">
@@ -94,6 +95,7 @@
                             <th>UIN #</th>
                             <th>Error Description</th>
                             <th>Remarks</th>
+                            <th>Checker</th>
                             <th>Photo</th>
                             <th>Actions</th>
                         </tr>
@@ -182,6 +184,25 @@
                 <button type="button" class="btn secondary" id="btn-roster-more">Show more staff</button>
             </div>
         </section>
+
+        <section class="panel hidden" id="tab-access">
+            <h2>Checker access</h2>
+            <p class="toolbar-note">Checkers must enter their own staff number and this code before the report form unlocks. The staff number is saved on every report they submit.</p>
+            <div class="access-box">
+                <p class="hint" id="checkerAccessState">Loading checker access...</p>
+                <div class="field">
+                    <label for="checkerCodeInput">Access code</label>
+                    <input type="text" id="checkerCodeInput" placeholder="At least 6 characters" autocomplete="off">
+                    <p class="hint">Share this code only with your checkers. Leave it blank and click Turn off to disable the gate.</p>
+                </div>
+                <div class="toolbar">
+                    <button type="button" class="btn primary" id="btn-save-checker-code">Save code</button>
+                    <button type="button" class="btn secondary" id="btn-disable-checker-code">Turn off</button>
+                    <button type="button" class="btn ghost" id="btn-refresh-checker-code">Refresh</button>
+                </div>
+                <p class="toolbar-note" id="checkerCodeStatus"></p>
+            </div>
+        </section>
     </div>
 
     <p class="footer">
@@ -201,9 +222,9 @@
 
 <div id="printSheet"></div>
 
-<script src="config.js?v=20261208b"></script>
-<script src="common.js?v=20261208b"></script>
+<script src="config.js?v=20261208c"></script>
+<script src="common.js?v=20261208c"></script>
 <script src="xlsx.full.min.js"></script>
-<script src="admin.js?v=20261208b"></script>
+<script src="admin.js?v=20261208c"></script>
 </body>
 </html>

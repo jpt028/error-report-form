@@ -16,6 +16,11 @@
     var destinations = [];
     var destinationDefault = 'drive';
     var DESTINATION_KEY = 'errorReportDestination';
+    var checker = null;
+    var checkerCode = '';
+    var checkerRequired = false;
+    var checkerBusy = false;
+    var CHECKER_KEY = 'errorReportChecker';
 
     function getQueryParam(name) {
         var match = new RegExp('[?&]' + name + '=([^&]*)').exec(window.location.search || '');
@@ -206,6 +211,179 @@
             destinationDefault = data.defaultDestination || 'drive';
             renderDestinations();
         }, useDestinationFallback);
+    }
+
+    function setCheckerStatus(text, kind) {
+        var status = byId('checkerStatus');
+        status.textContent = text || '';
+        status.className = 'hint' + (kind ? ' ' + kind : '');
+    }
+
+    function setCheckerBadge(text, kind) {
+        var badge = byId('checkerBadge');
+        badge.textContent = text;
+        badge.className = 'pill ' + (kind === 'ok' ? 'ok' : 'subtle');
+    }
+
+    function readCheckerSession() {
+        try {
+            return JSON.parse(sessionStorage.getItem(CHECKER_KEY) || 'null');
+        } catch (err) {
+            return null;
+        }
+    }
+
+    function saveCheckerSession(entry) {
+        try {
+            sessionStorage.setItem(CHECKER_KEY, JSON.stringify({
+                staffNo: entry.staffNo,
+                name: entry.name,
+                shift: entry.shift,
+                code: checkerCode
+            }));
+        } catch (err) {}
+    }
+
+    function clearCheckerSession() {
+        try { sessionStorage.removeItem(CHECKER_KEY); } catch (err) {}
+    }
+
+    function setCheckerBusy(value) {
+        checkerBusy = value;
+        var button = byId('btn-checker-unlock');
+        button.disabled = value;
+        button.textContent = value ? 'Checking...' : 'Unlock form';
+    }
+
+    function showCheckerGate(message) {
+        byId('checkerPanel').classList.remove('hidden');
+        byId('checkerBanner').classList.add('hidden');
+        byId('reportForm').classList.add('hidden');
+        setCheckerBadge('Locked');
+        if (message) setCheckerStatus(message, 'error');
+    }
+
+    function applyChecker(entry, code) {
+        checker = entry;
+        checkerCode = code || '';
+        byId('checkerPanel').classList.add('hidden');
+        byId('checkerBanner').classList.remove('hidden');
+        byId('checkerName').textContent = entry.name || 'Checker';
+        byId('checkerStaff').textContent = entry.staffNo || '';
+        byId('reportForm').classList.remove('hidden');
+        byId('f-checker-staff').value = entry.staffNo || '';
+        byId('f-checker-code').value = '';
+        setCheckerBadge('Unlocked', 'ok');
+        setCheckerStatus('');
+        saveCheckerSession(entry);
+        if (!byId('f-timestamp').value) byId('f-timestamp').value = ER.nowStamp();
+        if (!byId('f-receipt-date').value) byId('f-receipt-date').value = ER.todayValue();
+        var first = byId('f-staff-no');
+        if (first && first.focus) {
+            try { first.focus({ preventScroll: true }); } catch (err) { first.focus(); }
+        }
+    }
+
+    function lockChecker(message) {
+        checker = null;
+        checkerCode = '';
+        clearCheckerSession();
+        byId('f-checker-code').value = '';
+        showCheckerGate(message);
+        var field = byId('f-checker-staff');
+        if (field && field.focus) {
+            try { field.focus({ preventScroll: true }); } catch (err) { field.focus(); }
+        }
+    }
+
+    function verifyChecker(staffNo, code, silent) {
+        if (checkerBusy) return;
+        if (!staffNo) {
+            setCheckerStatus('Enter your staff number.', 'error');
+            return;
+        }
+        setCheckerBusy(true);
+        if (!silent) setCheckerStatus('Checking your staff number...');
+        ER.jsonpGet({ action: 'checkerLogin', staff: staffNo, code: code || '' }, function (data) {
+            setCheckerBusy(false);
+            if (data && data.ok && data.checker) {
+                applyChecker(data.checker, code || '');
+                return;
+            }
+            lockChecker(data && data.error
+                ? data.error
+                : 'This staff number could not be verified. Ask the admin to check the roster.');
+        }, function () {
+            setCheckerBusy(false);
+            setCheckerStatus('Could not reach the server. Check your connection and try again.', 'error');
+        });
+    }
+
+    function submitCheckerGate() {
+        var staffNo = valueOf('f-checker-staff');
+        var code = byId('f-checker-code').value.trim();
+        if (!staffNo) {
+            setCheckerStatus('Enter your staff number.', 'error');
+            byId('f-checker-staff').focus();
+            return;
+        }
+        if (checkerRequired && !code) {
+            setCheckerStatus('Enter the access code from the admin.', 'error');
+            byId('f-checker-code').focus();
+            return;
+        }
+        verifyChecker(staffNo, code, false);
+    }
+
+    function loadCheckerSettings() {
+        ER.jsonpGet({ action: 'checkerSettings' }, function (data) {
+            if (!data || !data.ok || typeof data.required !== 'boolean') {
+                setCheckerStatus('This form needs the updated backend. Ask the admin to deploy it.', 'error');
+                return;
+            }
+            checkerRequired = !!data.required;
+            byId('checkerCodeField').classList.toggle('hidden', !checkerRequired);
+            setCheckerStatus(checkerRequired
+                ? 'Enter your staff number and the access code from the admin.'
+                : 'Enter your staff number to continue.');
+            var session = readCheckerSession();
+            if (session && session.staffNo) {
+                byId('f-checker-staff').value = session.staffNo;
+                verifyChecker(session.staffNo, session.code || '', true);
+            }
+        }, function () {
+            setCheckerStatus('Could not reach the server. Check your connection and reload.', 'error');
+        });
+    }
+
+    function ensureChecker(callback) {
+        if (!checker) {
+            showCheckerGate('Enter your staff number to unlock the form.');
+            callback(false);
+            return;
+        }
+        if (!checkerRequired) {
+            callback(true);
+            return;
+        }
+        ER.jsonpGet({
+            action: 'checkerLogin',
+            staff: checker.staffNo,
+            code: checkerCode
+        }, function (data) {
+            if (data && data.ok && data.checker) {
+                checker = data.checker;
+                saveCheckerSession(data.checker);
+                callback(true);
+                return;
+            }
+            lockChecker(data && data.error
+                ? data.error
+                : 'Your checker access has expired. Unlock the form again.');
+            callback(false);
+        }, function () {
+            callback(true);
+        });
     }
 
     function createCombo(config) {
@@ -715,35 +893,41 @@
         });
         var first = images[0] || { data: '', type: 'image/jpeg', name: '' };
         var clientId = 'er-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
-        submittedPhotoCount = images.length;
-        submitSucceeded = false;
-        setSubmitting(true);
-        setMessage('Submitting the error report...');
-        ER.postPayload({
-            action: 'submit',
-            clientId: clientId,
-            linkId: staffLinkId,
-            receiptDate: valueOf('f-receipt-date'),
-            staffNo: valueOf('f-staff-no'),
-            name: valueOf('f-name'),
-            shift: valueOf('f-shift'),
-            location: combos.location.getValue(),
-            receiptRef: valueOf('f-receipt-ref'),
-            uin: valueOf('f-uin'),
-            errorDescription: combos.error.getValue(),
-            remarks: valueOf('f-remarks'),
-            destination: selectedDestination(),
-            images: images,
-            imageData: first.data,
-            imageType: first.type,
-            imageName: first.name
-        }, function (ok) {
-            if (!ok) {
-                failSubmit('Could not submit. Please check your internet connection and try again.');
-                return;
-            }
-            setMessage('Checking that the report was saved...');
-            verifySubmission(clientId, 0);
+        setMessage('Checking checker access...');
+        ensureChecker(function (allowed) {
+            if (!allowed) return;
+            submittedPhotoCount = images.length;
+            submitSucceeded = false;
+            setSubmitting(true);
+            setMessage('Submitting the error report...');
+            ER.postPayload({
+                action: 'submit',
+                clientId: clientId,
+                linkId: staffLinkId,
+                receiptDate: valueOf('f-receipt-date'),
+                staffNo: valueOf('f-staff-no'),
+                name: valueOf('f-name'),
+                shift: valueOf('f-shift'),
+                location: combos.location.getValue(),
+                receiptRef: valueOf('f-receipt-ref'),
+                uin: valueOf('f-uin'),
+                errorDescription: combos.error.getValue(),
+                remarks: valueOf('f-remarks'),
+                destination: selectedDestination(),
+                checkerStaffNo: checker ? checker.staffNo : '',
+                checkerCode: checkerCode,
+                images: images,
+                imageData: first.data,
+                imageType: first.type,
+                imageName: first.name
+            }, function (ok) {
+                if (!ok) {
+                    failSubmit('Could not submit. Please check your internet connection and try again.');
+                    return;
+                }
+                setMessage('Checking that the report was saved...');
+                verifySubmission(clientId, 0);
+            });
         });
     }
 
@@ -852,6 +1036,24 @@
             setMessage('');
         });
 
+        byId('btn-checker-unlock').addEventListener('click', submitCheckerGate);
+        byId('btn-checker-lock').addEventListener('click', function () {
+            lockChecker('');
+        });
+        byId('f-checker-staff').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                submitCheckerGate();
+            }
+        });
+        byId('f-checker-code').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                submitCheckerGate();
+            }
+        });
+
+        loadCheckerSettings();
         loadLists();
         loadDestinations();
 
