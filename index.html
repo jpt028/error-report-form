@@ -127,6 +127,20 @@
         </section>
 
         <section class="card">
+            <div class="card-head">
+                <h2>4. Delivery</h2>
+                <span class="pill subtle" id="destinationBadge">Loading destinations...</span>
+            </div>
+            <div class="field">
+                <label for="f-destination">Send this report to</label>
+                <select id="f-destination" class="field-select" disabled>
+                    <option value="drive">Loading destinations...</option>
+                </select>
+                <p class="hint" id="destinationHint">Every report is saved for the admin. Choose where else it should be delivered.</p>
+            </div>
+        </section>
+
+        <section class="card">
             <div class="privacy-box">
                 <strong>Before you submit</strong>
                 <p>Check that the staff number, location, and error description are correct. Photos are stored in a private folder and shared only with the admin.</p>
@@ -154,6 +168,7 @@
         <h2>Error report saved</h2>
         <p>The report was sent to the admin for review.</p>
         <p class="dialog-note hidden" id="photoWarning">The report was saved, but the photo upload failed. Please send the photos to the admin.</p>
+        <p class="dialog-note hidden" id="destinationNote"></p>
         <button type="button" class="btn primary" id="btn-success-ok">OK</button>
     </div>
 </div>
@@ -167,8 +182,8 @@
     </div>
 </div>
 
-<script src="config.js?v=20261208a"></script>
-<script src="common.js?v=20261208a"></script>
-<script src="app.js?v=20261208a"></script>
+<script src="config.js?v=20261208b"></script>
+<script src="common.js?v=20261208b"></script>
+<script src="app.js?v=20261208b"></script>
 </body>
 </html>

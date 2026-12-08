@@ -1,0 +1,9 @@
+{
+  "name": "error-report-form",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Staff error report form and admin page",
+  "scripts": {
+    "test": "node --test tests/destinations.test.js"
+  }
+}

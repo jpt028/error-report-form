@@ -434,6 +434,32 @@
             .filter(function (item) { return !!item; });
     }
 
+    var DESTINATION_NAMES = {
+        drive: 'Admin list only',
+        webhook: 'Webhook / REST endpoint',
+        s3: 'Amazon S3',
+        azure: 'Azure Blob Storage',
+        gcs: 'Google Cloud Storage',
+        slack: 'Slack',
+        jira: 'Jira',
+        notion: 'Notion'
+    };
+
+    function destinationName(row) {
+        var id = String(row[14] || '').trim() || 'drive';
+        return DESTINATION_NAMES[id] || id;
+    }
+
+    function destinationStatusText(row) {
+        var status = String(row[15] || '').trim();
+        if (!status) return 'Not tracked';
+        if (status === 'archived') return 'Saved (admin only)';
+        if (status === 'sent') return 'Delivered';
+        if (status === 'partial') return 'Delivered with warnings';
+        if (status === 'failed') return 'Delivery failed';
+        return status;
+    }
+
     function recordField(label, value, full) {
         return '<div class="record-item' + (full ? ' full' : '') + '">' +
             '<span class="label">' + ER.escapeHtml(label) + '</span>' +
@@ -460,6 +486,10 @@
             recordField('UIN #', row[7]) +
             recordField('Error Description', row[8], true) +
             recordField('Remarks', row[9], true) +
+            recordField('Destination', destinationName(row)) +
+            recordField('Delivery status', destinationStatusText(row)) +
+            (String(row[16] || '').trim() ? recordField('Delivery ref', row[16], true) : '') +
+            (String(row[17] || '').trim() ? recordField('Delivery error', row[17], true) : '') +
             '</div>';
         if (urls.length) {
             html += '<div class="record-images">';
@@ -511,6 +541,9 @@
             '<tr><th>UIN #</th><td>' + ER.escapeHtml(row[7]) + '</td></tr>' +
             '<tr><th>Error Description</th><td>' + ER.escapeHtml(row[8]) + '</td></tr>' +
             '<tr><th>Remarks</th><td>' + ER.escapeHtml(row[9]) + '</td></tr>' +
+            '<tr><th>Destination</th><td>' + ER.escapeHtml(destinationName(row)) + '</td></tr>' +
+            '<tr><th>Delivery status</th><td>' + ER.escapeHtml(destinationStatusText(row)) + '</td></tr>' +
+            (String(row[17] || '').trim() ? '<tr><th>Delivery error</th><td>' + ER.escapeHtml(row[17]) + '</td></tr>' : '') +
             '</table>';
         if (urls.length) {
             html += '<div class="print-image">';
@@ -589,12 +622,13 @@
         var filtered = filteredReports();
         var headers = ['Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift',
             'Location', 'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks',
-            'Photo URL', 'Photo Name', 'ID'];
+            'Photo URL', 'Photo Name', 'ID', 'Destination', 'Delivery Status', 'Delivery Ref', 'Delivery Error'];
         var lines = [headers.map(csvCell).join(',')];
         filtered.forEach(function (row) {
             lines.push([
                 row[0], ER.formatDate(row[1]), row[2], row[3], row[4], row[5], row[6],
-                row[7], row[8], row[9], row[10], row[11], row[12]
+                row[7], row[8], row[9], row[10], row[11], row[12],
+                destinationName(row), destinationStatusText(row), row[16], row[17]
             ].map(csvCell).join(','));
         });
         var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -679,18 +713,21 @@
             return;
         }
         var data = [['Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift', 'Location',
-            'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks', 'Photo URL', 'Photo Name', 'ID']];
+            'Receipt Ref. #', 'UIN #', 'Error Description', 'Remarks', 'Photo URL', 'Photo Name', 'ID',
+            'Destination', 'Delivery Status', 'Delivery Ref', 'Delivery Error']];
         rows.forEach(function (row) {
             data.push([
                 ER.formatTimestamp(row[0]), ER.formatDate(row[1]), field(row, 2), field(row, 3),
                 field(row, 4), field(row, 5), field(row, 6), field(row, 7),
-                field(row, 8), field(row, 9), field(row, 10), field(row, 11), field(row, 12)
+                field(row, 8), field(row, 9), field(row, 10), field(row, 11), field(row, 12),
+                destinationName(row), destinationStatusText(row), field(row, 16), field(row, 17)
             ]);
         });
         var sheet = XLSX.utils.aoa_to_sheet(data);
         sheet['!cols'] = [
             { wch: 20 }, { wch: 13 }, { wch: 11 }, { wch: 22 }, { wch: 9 }, { wch: 18 },
-            { wch: 16 }, { wch: 14 }, { wch: 32 }, { wch: 38 }, { wch: 42 }, { wch: 26 }, { wch: 20 }
+            { wch: 16 }, { wch: 14 }, { wch: 32 }, { wch: 38 }, { wch: 42 }, { wch: 26 }, { wch: 20 },
+            { wch: 22 }, { wch: 20 }, { wch: 30 }, { wch: 40 }
         ];
         var book = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(book, sheet, 'Error Reports');

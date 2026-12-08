@@ -2,7 +2,10 @@
  * Google Apps Script backend for the Error Report Form site.
  *
  * 1. Create a blank Google Sheet.
- * 2. Extensions > Apps Script, paste this file.
+ * 2. Extensions > Apps Script, paste this file and Destinations.gs.
+ *
+ * Destination adapters (S3, webhook, Azure, ...) are in Destinations.gs.
+ * Their credentials are Script properties, never sent to the browser.
  * 3. Set the admin password:
  *    Project Settings > Script properties > Add script property
  *      ADMIN_PASSWORD = your password
@@ -33,7 +36,8 @@ var MAX_IMAGES = 8;
 var SUBMISSION_HEADERS = [
   'Timestamp', 'Receipt Date', 'Staff No.', 'Staff Name', 'Shift',
   'Location', 'Receipt Ref. No.', 'UIN No.', 'Error Description', 'Remarks',
-  'Photo URL', 'Photo Name', 'ID', 'Link ID'
+  'Photo URL', 'Photo Name', 'ID', 'Link ID',
+  'Destination', 'Destination Status', 'Destination Ref', 'Destination Error'
 ];
 
 var ROSTER_HEADERS = [
@@ -70,12 +74,20 @@ function doGet(e) {
     result = lookupStaff(params.id || '', params.staff || '');
   } else if (action === 'check') {
     result = checkSubmission(params.id || '');
+  } else if (action === 'destinations') {
+    result = {
+      ok: true,
+      destinations: destinationCatalog(),
+      defaultDestination: destinationDefault()
+    };
   } else if (action === 'settings') {
     result = {
       ok: true,
       app: 'Error Report Form',
       passwordConfigured: adminPasswordConfigured(),
-      supportsPhotos: true
+      supportsPhotos: true,
+      supportsDestinations: true,
+      defaultDestination: destinationDefault()
     };
   } else {
     result = { ok: true, message: 'Error Report Form endpoint is active.' };
@@ -151,12 +163,31 @@ function submitForm(payload) {
     return output({ ok: true, id: id, duplicate: true });
   }
 
-  var upload = { url: '', name: '', saved: 0, failed: 0 };
-  try {
-    upload = saveImages(payload);
-  } catch (err) {
-    console.error('Photo upload failed', err);
-    upload = { url: '', name: 'UPLOAD FAILED', saved: 0, failed: 1 };
+  var report = {
+    id: id,
+    timestamp: new Date().toISOString(),
+    receiptDate: receiptDate,
+    staffNo: staffNo,
+    name: name,
+    shift: shift,
+    location: location,
+    receiptRef: receiptRef,
+    uin: String(payload.uin || '').trim(),
+    errorDescription: errorDescription,
+    remarks: String(payload.remarks || ''),
+    linkId: String(payload.linkId || '')
+  };
+
+  // Archive in Drive, then deliver to the selected destination. The router
+  // never throws, so a broken destination cannot lose the report.
+  var photos = destinationPhotos(payload);
+  var publication = destinationPublishReport(report, photos, payload.destination);
+  var drivePhotos = publication.archive.photos || [];
+  var photoUrls = [];
+  var photoNames = [];
+  for (var p = 0; p < drivePhotos.length; p++) {
+    photoUrls.push(drivePhotos[p].url);
+    photoNames.push(drivePhotos[p].name);
   }
 
   sheet.appendRow([
@@ -167,32 +198,55 @@ function submitForm(payload) {
     shift,
     location,
     receiptRef,
-    String(payload.uin || '').trim(),
+    report.uin,
     errorDescription,
-    String(payload.remarks || ''),
-    upload.url,
-    upload.name,
+    report.remarks,
+    photoUrls.join('\n'),
+    photoNames.join('\n'),
     id,
-    String(payload.linkId || '')
+    report.linkId,
+    publication.destination,
+    publication.status,
+    publication.ref,
+    String(publication.error || '').slice(0, 400)
   ]);
 
-  return output({ ok: true, id: id, imageSaved: upload.saved > 0, imagesSaved: upload.saved, imagesFailed: upload.failed });
+  return output({
+    ok: true,
+    id: id,
+    imageSaved: drivePhotos.length > 0,
+    imagesSaved: drivePhotos.length,
+    imagesFailed: photos.length - drivePhotos.length,
+    destination: publication.destination,
+    destinationStatus: publication.status,
+    destinationRef: publication.ref,
+    destinationError: publication.error
+  });
 }
 
 function checkSubmission(id) {
   var key = String(id || '');
-  if (!key) return { ok: true, found: false, image: false, images: 0 };
+  if (!key) return { ok: true, found: false, image: false, images: 0, destination: '', destinationStatus: '', destinationRef: '', destinationError: '' };
   var sheet = ensureSheet();
   var last = sheet.getLastRow();
-  if (last < 2) return { ok: true, found: false, image: false, images: 0 };
-  var values = sheet.getRange(2, 11, last - 1, 3).getValues();
+  if (last < 2) return { ok: true, found: false, image: false, images: 0, destination: '', destinationStatus: '', destinationRef: '', destinationError: '' };
+  var values = sheet.getRange(2, 11, last - 1, 8).getValues();
   for (var i = 0; i < values.length; i++) {
     if (String(values[i][2]) === key) {
       var count = countLines(String(values[i][0] || ''));
-      return { ok: true, found: true, image: count > 0, images: count };
+      return {
+        ok: true,
+        found: true,
+        image: count > 0,
+        images: count,
+        destination: String(values[i][4] || ''),
+        destinationStatus: String(values[i][5] || ''),
+        destinationRef: String(values[i][6] || ''),
+        destinationError: String(values[i][7] || '')
+      };
     }
   }
-  return { ok: true, found: false, image: false, images: 0 };
+  return { ok: true, found: false, image: false, images: 0, destination: '', destinationStatus: '', destinationRef: '', destinationError: '' };
 }
 
 function countLines(text) {
@@ -213,39 +267,6 @@ function findSubmissionRow(sheet, id) {
     if (String(values[i][0]) === id) return i + 2;
   }
   return -1;
-}
-
-function saveImages(payload) {
-  var list = Array.isArray(payload.images) ? payload.images : [];
-  if (!list.length && String(payload.imageData || '')) {
-    list = [{ data: payload.imageData, type: payload.imageType, name: payload.imageName }];
-  }
-  var urls = [];
-  var names = [];
-  var failed = 0;
-  for (var i = 0; i < list.length && i < MAX_IMAGES; i++) {
-    var item = list[i] || {};
-    if (!String(item.data || '')) continue;
-    try {
-      var saved = saveImage({
-        imageData: item.data,
-        imageType: item.type,
-        imageName: item.name,
-        staffNo: payload.staffNo,
-        index: i + 1
-      });
-      if (saved.url) {
-        urls.push(saved.url);
-        names.push(saved.name);
-      } else {
-        failed++;
-      }
-    } catch (err) {
-      console.error('Photo upload failed for photo ' + (i + 1), err);
-      failed++;
-    }
-  }
-  return { url: urls.join('\n'), name: names.join('\n'), saved: urls.length, failed: failed };
 }
 
 function saveImage(payload) {

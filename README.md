@@ -22,7 +22,8 @@ deletes records. The lists and tables are designed for roughly 2,000 entries.
 | UIN # | Optional typed number. |
 | Error Description | Searchable dropdown maintained by the admin. |
 | Remarks | Flexible text box that grows while typing. |
-| Photo | Phone camera or gallery image, compressed and previewed in the form. |
+| Photos | Phone camera or gallery images (up to 8), compressed and previewed in the form. |
+| Delivery | Where the report and its photos should go. Defaults to the admin list; external destinations are optional. |
 
 If a staff number is not in the roster, the name and shift can still be typed
 manually. The report is saved with whatever name and shift were submitted.
@@ -37,7 +38,9 @@ manually. The report is saved with whatever name and shift were submitted.
 - `admin.js` - admin page logic.
 - `styles.css` - shared form and admin styling.
 - `apps-script/Code.gs` - backend: submissions, roster, dropdown lists, photos.
+- `apps-script/Destinations.gs` - destination adapters and the delivery router.
 - `apps-script/appsscript.json` - Apps Script manifest.
+- `tests/destinations.test.js` - router and adapter tests (`npm test`).
 - `xlsx.full.min.js` - Excel/CSV reader used by the admin roster upload.
 - `assets/logo.png`, `assets/favicon.png` - company branding.
 - `sample-roster.csv` - example roster file with the expected columns.
@@ -77,6 +80,42 @@ The first report, roster upload, or list entry creates these sheets:
 Photos are saved in the Drive folder `Error Report Images`. The folder is
 created automatically. Each photo is shared as "anyone with the link can view"
 so the admin can open it from the report table and the printed report.
+
+The backend now ships in two files: `Code.gs` (form, sheet, photos) and
+`Destinations.gs` (delivery adapters). Paste both into the same Apps Script
+project. Every deployment still saves the report and photos in Drive, so the
+admin list keeps working even when an external destination fails.
+
+## Delivery destinations
+
+The staff form has a **Send this report to** selector. Every report is always
+archived in the admin sheet and Drive; the selector adds an optional copy to
+another system. The choice is remembered in the browser (`localStorage`), and
+the server default comes from the `DEFAULT_DESTINATION` Script Property.
+
+Add credentials in **Project Settings > Script properties**. They are read only
+on the server and are never sent to the browser.
+
+| Destination | Script properties |
+| --- | --- |
+| Admin list only (`drive`, default) | none |
+| Webhook / REST endpoint (`webhook`) | `WEBHOOK_URL`, optional `WEBHOOK_TOKEN` |
+| Amazon S3 (`s3`) | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_PREFIX` |
+| Azure Blob Storage (`azure`) | `AZURE_SAS_URL` (container URL with a write SAS), optional `AZURE_PREFIX` |
+
+The webhook receives `{ event, reportId, report, photos: [{ name, type, size, base64 }] }`.
+S3 and Azure write `report.json` plus `photo-N.<ext>` under `<prefix>/<report id>/`.
+
+`gcs`, `slack`, `jira` and `notion` are registered scaffolds: they appear in the
+catalog but stay disabled/unsupported until their `publish()` is implemented in
+`Destinations.gs`. Failed or partial deliveries are recorded in the
+`Destination Status` / `Destination Error` columns and shown to the checker on
+the success dialog; the report itself is never lost.
+
+To add a destination, append an entry to `REPORT_DESTINATION_PROVIDERS` with an
+`id`, `label`, `isConfigured()` and `publish(report, photos)`, then run
+`npm test`. Keep all credentials in Script properties and return only a
+non-secret `ref`.
 
 ### 2. Configure the site
 

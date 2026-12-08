@@ -13,6 +13,9 @@
     var MAX_SOURCE_BYTES = 25 * 1024 * 1024;
     var submitting = false;
     var combos = {};
+    var destinations = [];
+    var destinationDefault = 'drive';
+    var DESTINATION_KEY = 'errorReportDestination';
 
     function getQueryParam(name) {
         var match = new RegExp('[?&]' + name + '=([^&]*)').exec(window.location.search || '');
@@ -100,6 +103,109 @@
                 setMessage('Could not load the location and error lists. Please check your connection.', 'error');
             }
         });
+    }
+
+    function destinationExists(id) {
+        for (var i = 0; i < destinations.length; i++) {
+            if (destinations[i].id === id) return destinations[i];
+        }
+        return null;
+    }
+
+    function destinationLabel(id) {
+        var item = destinationExists(id);
+        return item ? item.label : (id || 'the selected destination');
+    }
+
+    function setDestinationBadge(text, kind) {
+        var badge = byId('destinationBadge');
+        badge.textContent = text;
+        badge.className = 'pill subtle' + (kind ? ' ' + kind : '');
+    }
+
+    function readDestinationChoice() {
+        try { return localStorage.getItem(DESTINATION_KEY) || ''; } catch (err) { return ''; }
+    }
+
+    function saveDestinationChoice(value) {
+        try {
+            if (value) localStorage.setItem(DESTINATION_KEY, value);
+            else localStorage.removeItem(DESTINATION_KEY);
+        } catch (err) {}
+    }
+
+    function selectedDestination() {
+        return valueOf('f-destination') || destinationDefault || 'drive';
+    }
+
+    function updateDestinationHint() {
+        var item = destinationExists(selectedDestination());
+        byId('destinationHint').textContent = item
+            ? item.description
+            : 'The report is always saved for the admin.';
+    }
+
+    function renderDestinations() {
+        var select = byId('f-destination');
+        var saved = readDestinationChoice();
+        var savedItem = destinationExists(saved);
+        var defaultItem = destinationExists(destinationDefault);
+        var wanted = savedItem && savedItem.configured
+            ? saved
+            : (defaultItem && defaultItem.configured ? destinationDefault : '');
+        var html = '';
+        var available = 0;
+        var firstEnabled = '';
+        for (var i = 0; i < destinations.length; i++) {
+            var item = destinations[i];
+            if (!item.configured) {
+                html += '<option value="' + ER.escapeHtml(item.id) + '" disabled>' +
+                    ER.escapeHtml(item.label) + ' (not configured)</option>';
+                continue;
+            }
+            html += '<option value="' + ER.escapeHtml(item.id) + '">' + ER.escapeHtml(item.label) + '</option>';
+            available++;
+            if (!firstEnabled) firstEnabled = item.id;
+        }
+        if (!html) {
+            html = '<option value="drive">Staff Forms Drive (default)</option>';
+            available = 1;
+            firstEnabled = 'drive';
+        }
+        select.innerHTML = html;
+        select.value = wanted || firstEnabled;
+        select.disabled = false;
+        updateDestinationHint();
+        setDestinationBadge(
+            available === 1 ? '1 destination' : available + ' destinations',
+            available ? 'ok' : 'warn'
+        );
+    }
+
+    function useDestinationFallback() {
+        destinations = [{
+            id: 'drive',
+            label: 'Admin list only (default)',
+            description: 'Saved in the admin sheet, with photos in the Drive folder.',
+            implemented: true,
+            configured: true
+        }];
+        destinationDefault = 'drive';
+        renderDestinations();
+    }
+
+    function loadDestinations() {
+        ER.jsonpGet({ action: 'destinations' }, function (data) {
+            if (!data || !data.ok || !data.destinations) {
+                useDestinationFallback();
+                return;
+            }
+            destinations = data.destinations.filter(function (item) {
+                return item && item.implemented;
+            });
+            destinationDefault = data.defaultDestination || 'drive';
+            renderDestinations();
+        }, useDestinationFallback);
     }
 
     function createCombo(config) {
@@ -506,6 +612,9 @@
         if (!combos.error.hasValue()) {
             return { message: 'Please select an error description from the list. If the list is empty, ask the admin to add descriptions.', target: 'f-error' };
         }
+        if (!byId('f-destination').value) {
+            return { message: 'Please choose where the report should be delivered.', target: 'f-destination' };
+        }
         if (!byId('f-confirm').checked) return { message: 'Please tick the confirmation before submitting.', target: 'f-confirm' };
         return null;
     }
@@ -514,6 +623,7 @@
         submitting = value;
         var button = byId('btn-submit');
         button.disabled = value;
+        byId('f-destination').disabled = value;
         button.textContent = value ? 'Submitting...' : 'Submit Error Report';
         byId('submitHint').textContent = value
             ? 'Saving the report. Please wait...'
@@ -525,8 +635,37 @@
         showError(message || 'The report could not be submitted. Please check your connection and try again.');
     }
 
+    function showDestinationOutcome(data) {
+        var note = byId('destinationNote');
+        if (!note) return false;
+        note.classList.add('hidden');
+        note.classList.remove('dialog-ok');
+        var status = data && data.destinationStatus ? data.destinationStatus : '';
+        if (!status || status === 'archived') return false;
+        var label = destinationLabel(data.destination || '');
+        if (status === 'failed') {
+            note.textContent = 'Saved for the admin, but delivery to ' + label + ' failed.' +
+                (data.destinationError ? ' ' + data.destinationError : ' Please tell the admin.');
+            note.classList.remove('hidden');
+            return true;
+        }
+        if (status === 'partial') {
+            note.textContent = 'Saved, with a warning from ' + label + '.' +
+                (data.destinationError ? ' ' + data.destinationError : '');
+            note.classList.remove('hidden');
+            return true;
+        }
+        if (status === 'sent') {
+            note.textContent = 'Delivered to ' + label + '.';
+            note.classList.add('dialog-ok');
+            note.classList.remove('hidden');
+            return true;
+        }
+        return false;
+    }
+
     function verifySubmission(clientId, attempt) {
-        if (attempt >= 20) {
+        if (attempt >= 40) {
             failSubmit('The report could not be confirmed. Please check your connection and try again.');
             return;
         }
@@ -538,8 +677,13 @@
                 byId('btn-submit').disabled = true;
                 byId('submitHint').textContent = 'This report was submitted successfully.';
                 var warning = byId('photoWarning');
-                if (data.image === false && submittedPhotoCount) warning.classList.remove('hidden');
-                else warning.classList.add('hidden');
+                if (showDestinationOutcome(data)) {
+                    warning.classList.add('hidden');
+                } else if (data.image === false && submittedPhotoCount) {
+                    warning.classList.remove('hidden');
+                } else {
+                    warning.classList.add('hidden');
+                }
                 byId('successOverlay').classList.remove('hidden');
                 setMessage('');
                 return;
@@ -588,6 +732,7 @@
             uin: valueOf('f-uin'),
             errorDescription: combos.error.getValue(),
             remarks: valueOf('f-remarks'),
+            destination: selectedDestination(),
             images: images,
             imageData: first.data,
             imageType: first.type,
@@ -619,6 +764,8 @@
 
         resetPhotos();
         byId('photoWarning').classList.add('hidden');
+        byId('destinationNote').classList.add('hidden');
+        byId('destinationNote').classList.remove('dialog-ok');
         setMessage('');
         setSubmitting(false);
         setStaffBadge('Waiting for staff no.');
@@ -699,7 +846,14 @@
             byId('errorOverlay').classList.add('hidden');
         });
 
+        byId('f-destination').addEventListener('change', function () {
+            saveDestinationChoice(this.value);
+            updateDestinationHint();
+            setMessage('');
+        });
+
         loadLists();
+        loadDestinations();
 
         if (staffLinkId) {
             byId('f-staff-no').readOnly = true;
