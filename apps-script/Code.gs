@@ -189,14 +189,12 @@ function submitForm(payload) {
 
   var checkerStaffNo = String(payload.checkerStaffNo || '').trim();
   var checkerName = '';
-  if (checkerRequired() || checkerStaffNo) {
-    var checkerCheck = validateChecker(payload.checkerStaffNo || '', payload.checkerCode || '');
-    if (!checkerCheck.ok) {
-      return output({ ok: false, error: checkerCheck.error, checkerRequired: checkerRequired() });
-    }
-    checkerStaffNo = checkerCheck.checker.staffNo;
-    checkerName = checkerCheck.checker.name;
+  var checkerCheck = validateChecker(payload.checkerStaffNo || '', payload.checkerCode || '');
+  if (!checkerCheck.ok) {
+    return output({ ok: false, error: checkerCheck.error, checkerRequired: checkerRequired() });
   }
+  checkerStaffNo = checkerCheck.checker.staffNo;
+  checkerName = checkerCheck.checker.name;
 
   var id = String(payload.clientId || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64) || Utilities.getUuid();
   var sheet = ensureSheet();
