@@ -277,7 +277,7 @@
         setCheckerStatus('');
         saveCheckerSession(entry);
         if (!byId('f-timestamp').value) byId('f-timestamp').value = ER.nowStamp();
-        if (!byId('f-receipt-date').value) byId('f-receipt-date').value = ER.todayValue();
+        byId('f-receipt-date').value = '';
         var first = byId('f-staff-no');
         if (first && first.focus) {
             try { first.focus({ preventScroll: true }); } catch (err) { first.focus(); }
@@ -937,7 +937,7 @@
             byId(simpleFields[i]).value = '';
         }
         byId('f-timestamp').value = ER.nowStamp();
-        byId('f-receipt-date').value = ER.todayValue();
+        byId('f-receipt-date').value = '';
         byId('f-confirm').checked = false;
         combos.location.clear();
         combos.error.clear();
@@ -980,7 +980,7 @@
         combos.error = createCombo({ root: 'error-combo', input: 'f-error', hidden: 'f-error-value', list: 'error-options' });
 
         byId('f-timestamp').value = ER.nowStamp();
-        byId('f-receipt-date').value = ER.todayValue();
+        byId('f-receipt-date').value = '';
 
         byId('f-staff-no').addEventListener('input', function () {
             if (staffLinkId) return;

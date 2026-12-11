@@ -13,7 +13,7 @@ deletes records. The lists and tables are designed for roughly 2,000 entries.
 | Field | Behaviour |
 | --- | --- |
 | Timestamp | Recorded automatically when the report is saved. |
-| Receipt Date | Date picker. Defaults to today. |
+| Receipt Date | Date picker. Starts blank and must be chosen before submitting. It is cleared again after each submission. |
 | Staff Number | Typed by the checker, or locked from a personal link. |
 | Staff Name | Auto-filled from the roster. |
 | Shift | Auto-filled from the roster. |
