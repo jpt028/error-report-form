@@ -1097,3 +1097,143 @@ td.wrap { white-space: normal; min-width: 180px; max-width: 320px; overflow-wrap
         color: #444;
     }
 }
+
+/* ---------------------------------------------------------------
+   Flat theme (2026) - shared look with the other staff forms.
+   Chrome only: the printed report styles above stay untouched.
+   --------------------------------------------------------------- */
+:root {
+    --ink: #18232d;
+    --muted: #5a6b78;
+    --line: #dbe3e9;
+    --page: #f4f6f8;
+    --card: #ffffff;
+    --green: #0f6b4f;
+    --green-dark: #0b5340;
+    --blue: #155b8a;
+    --blue-dark: #103f5f;
+    --purple: #6d3fa0;
+    --purple-dark: #532e7b;
+    --danger: #b3261e;
+    --danger-soft: #fdecea;
+    --warn: #8a4b00;
+    --warn-soft: #fff4e5;
+    --ok: #1b5e20;
+    --ok-soft: #e8f5e9;
+    --shadow: none;
+    --radius: 10px;
+}
+
+body {
+    background: var(--page);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: 0.005em;
+}
+
+h1, .admin-title h1 {
+    letter-spacing: -0.015em;
+    font-weight: 700;
+}
+.card-head h2, .panel h2 {
+    letter-spacing: -0.01em;
+}
+
+.card, .panel, .login-panel, .stat, .dialog, .access-box, .privacy-box {
+    border-radius: var(--radius);
+    box-shadow: none;
+}
+
+.card { padding: 20px; }
+.panel { padding: 20px; }
+
+.site-header { margin-bottom: 20px; }
+.logo {
+    border-radius: 8px;
+    padding: 6px 8px;
+}
+
+.btn {
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    box-shadow: none;
+    transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+.btn.secondary {
+    background: #fff;
+    border-color: #c3d0d8;
+    color: var(--ink);
+}
+.btn.secondary:hover, .btn.secondary:focus-visible {
+    background: #eef3f6;
+    border-color: #9fb1bd;
+    color: var(--ink);
+}
+.btn.ghost {
+    background: transparent;
+    border-color: #c3d0d8;
+    color: var(--ink);
+}
+.btn.ghost:hover, .btn.ghost:focus-visible { background: #eef3f6; }
+
+input[type="text"],
+input[type="password"],
+input[type="search"],
+input[type="date"],
+textarea,
+select.field-select {
+    border-radius: 8px;
+    border-color: #c3d0d8;
+}
+input:focus,
+textarea:focus,
+select.field-select:focus,
+.filter-field select:focus,
+.filter-field input:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(15, 107, 79, 0.16);
+}
+.combo-list {
+    border-radius: 8px;
+    box-shadow: 0 10px 24px rgba(20, 32, 42, 0.14);
+}
+.combo-option:hover,
+.combo-option.active { background: #eaf4f0; color: var(--green-dark); }
+.combo.open .combo-arrow { color: var(--green); }
+
+.message, .checker-banner { border-radius: 8px; }
+.message:empty { display: none; }
+.checker-banner { background: #eef7f3; border-color: #c6e2d6; }
+
+.pill { border-radius: 6px; }
+.photo-item { border-radius: 8px; }
+.photo-item img { border-radius: 8px 8px 0 0; }
+
+.tab { border-radius: 8px; }
+.tab.active { background: var(--green); border-color: var(--green); }
+.tab:not(.active):hover { border-color: #9fb1bd; background: #eef3f6; }
+
+.toolbar .btn, .filter-bar .btn { border-radius: 8px; }
+
+.table-wrap { border-radius: 8px; }
+th { background: #edf2f5; color: #52636f; }
+tbody tr:hover { background: #f6faf8; }
+.table-link { color: var(--blue); }
+
+.overlay { background: rgba(16, 24, 32, 0.55); backdrop-filter: blur(2px); }
+.dialog {
+    border: 1px solid var(--line);
+    box-shadow: 0 18px 50px rgba(10, 20, 28, 0.25);
+}
+.dialog-banner { border-radius: var(--radius) var(--radius) 0 0; letter-spacing: 0.06em; }
+
+.portal-nav button { border-radius: 6px; }
+.portal-nav button:hover { background: #eef3f6; }
+
+.footer { color: #6d7d88; }
+
+@media (max-width: 720px) {
+    .card { padding: 15px; }
+    .panel { padding: 16px; }
+    .site-header { margin-bottom: 16px; }
+}
